@@ -5,7 +5,9 @@
 // ══════════════════════════════════════════════════
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const API = "https://graph.instagram.com/" + (Deno.env.get("IG_API_VERSION") || "v24.0");
+const VERSAO = Deno.env.get("IG_API_VERSION") || "v24.0";
+const IG_ID = Deno.env.get("IG_USER_ID") || "17841407350207903"; // @jessicasandimentora
+const HOSTS = ["https://graph.instagram.com/", "https://graph.facebook.com/"];
 const TOKEN = Deno.env.get("IG_ACCESS_TOKEN") || "";
 
 const CORS = {
@@ -31,11 +33,15 @@ Deno.serve(async (req) => {
   if (!TOKEN) return json({ conectado: false, posts: [] });
 
   const campos = "id,caption,media_type,media_product_type,thumbnail_url,media_url,permalink,timestamp";
-  const r = await fetch(`${API}/me/media?fields=${campos}&limit=30`, {
-    headers: { Authorization: "Bearer " + TOKEN },
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || d.error) return json({ conectado: true, erro: d?.error?.message || `HTTP ${r.status}`, posts: [] }, 502);
+  let d: any = {};
+  for (const host of HOSTS) {
+    const r = await fetch(`${host}${VERSAO}/${IG_ID}/media?fields=${campos}&limit=30`, {
+      headers: { Authorization: "Bearer " + TOKEN },
+    });
+    d = await r.json().catch(() => ({}));
+    if (r.ok && !d.error) break;
+  }
+  if (d.error || !d.data) return json({ conectado: true, erro: d?.error?.message || "sem resposta", posts: [] }, 502);
 
   const posts = (d.data || []).map((m: any) => ({
     id: m.id,

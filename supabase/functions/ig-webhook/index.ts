@@ -12,7 +12,11 @@
 // ══════════════════════════════════════════════════
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const API = "https://graph.instagram.com/" + (Deno.env.get("IG_API_VERSION") || "v24.0");
+const VERSAO = Deno.env.get("IG_API_VERSION") || "v24.0";
+// O token pode ser do login do Instagram (graph.instagram.com) ou do login
+// unificado / usuário do sistema (graph.facebook.com). Tenta um e, se o token
+// não for aceito, usa o outro e guarda qual funcionou.
+let HOSTS = ["https://graph.instagram.com/", "https://graph.facebook.com/"];
 const TOKEN = Deno.env.get("IG_ACCESS_TOKEN") || "";
 const VERIFY = Deno.env.get("IG_VERIFY_TOKEN") || "";
 const APP_SECRET = Deno.env.get("IG_APP_SECRET") || "";
@@ -46,14 +50,24 @@ async function assinaturaValida(req: Request, corpo: string) {
 }
 
 async function graph(path: string, body: unknown) {
-  const r = await fetch(API + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
-    body: JSON.stringify(body),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok || d.error) throw new Error(d?.error?.message || `HTTP ${r.status}`);
-  return d;
+  let ultimoErro = "";
+  for (const host of [...HOSTS]) {
+    const r = await fetch(host + VERSAO + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && !d.error) {
+      if (HOSTS[0] !== host) HOSTS = [host, ...HOSTS.filter((h) => h !== host)];
+      return d;
+    }
+    ultimoErro = d?.error?.message || `HTTP ${r.status}`;
+    // Só troca de endereço quando o problema é o token não ser deste tipo
+    const tokenErrado = d?.error?.code === 190 || /token|OAuth/i.test(d?.error?.type || "");
+    if (!tokenErrado) break;
+  }
+  throw new Error(ultimoErro);
 }
 
 type Automacao = {
