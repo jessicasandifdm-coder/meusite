@@ -9,6 +9,7 @@
 //   IG_ACCESS_TOKEN  token do Instagram (Instagram Login)
 //   IG_VERIFY_TOKEN  frase qualquer, a mesma cadastrada no painel da Meta
 //   IG_APP_SECRET    chave secreta do app (confere se o aviso veio mesmo da Meta)
+//   IG_APP_SECRET_IG chave secreta do app do Instagram (opcional, se a Meta assinar com ela)
 // ══════════════════════════════════════════════════
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -19,7 +20,8 @@ const VERSAO = Deno.env.get("IG_API_VERSION") || "v24.0";
 let HOSTS = ["https://graph.instagram.com/", "https://graph.facebook.com/"];
 const TOKEN = Deno.env.get("IG_ACCESS_TOKEN") || "";
 const VERIFY = Deno.env.get("IG_VERIFY_TOKEN") || "";
-const APP_SECRET = Deno.env.get("IG_APP_SECRET") || "";
+// A Meta pode assinar com a chave do app ou com a chave do app do Instagram: aceita as duas
+const SEGREDOS = [Deno.env.get("IG_APP_SECRET"), Deno.env.get("IG_APP_SECRET_IG")].filter(Boolean) as string[];
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -38,15 +40,19 @@ function temPalavra(comentario: string, palavra: string) {
 }
 
 async function assinaturaValida(req: Request, corpo: string) {
-  if (!APP_SECRET) return false; // sem a chave do app, não processa nada
+  if (!SEGREDOS.length) return false; // sem a chave do app, não processa nada
   const recebida = req.headers.get("x-hub-signature-256") || "";
-  const key = await crypto.subtle.importKey(
-    "raw", new TextEncoder().encode(APP_SECRET),
-    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(corpo));
-  const hex = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
-  return recebida === "sha256=" + hex;
+  for (const segredo of SEGREDOS) {
+    const key = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(segredo),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+    );
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(corpo));
+    const hex = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (recebida === "sha256=" + hex) return true;
+  }
+  console.error("assinatura não confere com nenhuma chave cadastrada");
+  return false;
 }
 
 async function graph(path: string, body: unknown) {
