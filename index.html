@@ -3051,7 +3051,8 @@ async function crmBuscarDadosMes(ano, mes){
       abord_isca:     abordRows.reduce((s,r)=>s+(r.isca||0),0),
       abord_reat:     abordRows.reduce((s,r)=>s+(r.reativacao||0),0),
       // Follow-ups = segundo contato, NUNCA conta como abordagem
-      followup:       abordRows.reduce((s,r)=>s+(r.pc_fu||0)+(r.reat_fu||0)+(r.isca_fu||0)+(r.outros||0),0),
+      // 'outros' já é o total de FU (pc_fu + reat_fu + isca_fu) — usar só ele
+      followup:       abordRows.reduce((s,r)=>s+(r.outros||0),0),
       abord_pc_fu:    abordRows.reduce((s,r)=>s+(r.pc_fu||0),0),
       abord_reat_fu:  abordRows.reduce((s,r)=>s+(r.reat_fu||0),0),
       abord_isca_fu:  abordRows.reduce((s,r)=>s+(r.isca_fu||0),0),
@@ -4753,26 +4754,32 @@ function crmFmtDtHr(dt){if(!dt)return'—';const d=new Date(dt);return d.toLocal
 // ── Carregar ──
 async function renderCRM(){
   await crmCarregar();
-  // crmMigrarPerdidosParaNutricao desabilitada — perdidos ficam no arquivo
+  await crmMigrarPerdidosParaNutricao(); // migra perdidos de meses anteriores para Nutrição
   crmSetPipeline('reunioes', document.querySelector('.crm-pipe-tab'));
   await crmCarregarAbordHoje();
   // Verificar leads novos ao abrir o CRM
   crmVerificarLeadsNovos();
 }
 
-// FIX 6: migração automática — perdidos de meses anteriores vão para Nutrição
+// FIX 6: migração automática — perdidos e no-shows de meses anteriores vão para Nutrição
 async function crmMigrarPerdidosParaNutricao(){
   const mesAtual = new Date().toISOString().slice(0,7);
-  // Só migra perdidos de meses ANTERIORES (não do mês atual)
-  // Compara apenas ano-mes: "2026-07" < "2026-08" = migra, "2026-08" = não migra
-  const perdidosAntigos = _crmOps.filter(op=>
-    op.status==='perdido' &&
-    op.pipeline!=='nutricao' &&
-    op.data_perda &&
-    op.data_perda.slice(0,7) < mesAtual // estritamente MENOR = meses anteriores apenas
-  );
-  if(!perdidosAntigos.length) return;
-  for(const op of perdidosAntigos){
+  // Migra perdidos E no-shows de meses ANTERIORES (não do mês atual)
+  const parasMigrar = _crmOps.filter(op=>{
+    if(op.pipeline==='nutricao') return false;
+    // Perdidos de meses anteriores
+    if(op.status==='perdido' && op.data_perda && op.data_perda.slice(0,7) < mesAtual) return true;
+    // No-shows de meses anteriores (ficam no kanban indevidamente)
+    if(op.status==='nao_compareceu' && op.data_no_show && op.data_no_show.slice(0,7) < mesAtual) return true;
+    return false;
+  });
+  if(!parasMigrar.length) return;
+  for(const op of parasMigrar){
+    const isPerdido = op.status==='perdido';
+    const dataRef = isPerdido ? op.data_perda : op.data_no_show;
+    const descricao = isPerdido
+      ? 'Migração automática: Perdido ('+dataRef?.slice(0,7)+') → Nutrição'
+      : 'Migração automática: No-show ('+dataRef?.slice(0,7)+') → Nutrição';
     try{
       await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?id=eq.'+op.id,{
         method:'PATCH',
@@ -4783,12 +4790,12 @@ async function crmMigrarPerdidosParaNutricao(){
         method:'POST',
         headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
         body:JSON.stringify({id:crmGid('ev'),oportunidade_id:op.id,pessoa_id:op.pessoa_id,
-          tipo:'status',descricao:'Migração automática: Perdido ('+op.data_perda?.slice(0,7)+') → Nutrição',
-          status_anterior:'perdido',status_novo:'nutricao',responsavel:'Sistema'})
+          tipo:'status',descricao,
+          status_anterior:op.status,status_novo:'nutricao',responsavel:'Sistema'})
       });
     }catch(e){console.error('Erro ao migrar:',e);}
   }
-  if(perdidosAntigos.length) await crmCarregar();
+  if(parasMigrar.length) await crmCarregar();
 }
 
 async function crmCarregar(){
