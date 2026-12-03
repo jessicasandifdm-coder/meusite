@@ -1002,6 +1002,7 @@ button{font-family:var(--font)}
     <button class="crm-pipe-tab active" onclick="crmSetPipeline('reunioes',this)">Reuniões</button>
     <button class="crm-pipe-tab" onclick="crmSetPipeline('bv',this)">BV</button>
     <button class="crm-pipe-tab" onclick="crmSetPipeline('iscas',this)">Iscas</button>
+    <button class="crm-pipe-tab" data-pipeline="quiz" onclick="crmSetPipeline('quiz',this)">Quiz</button>
     <button class="crm-pipe-tab" onclick="crmSetPipeline('reativacao',this)">Reativação</button>
     <button class="crm-pipe-tab" onclick="crmSetPipeline('nutricao',this)">Nutrição</button>
     <button class="crm-pipe-tab" onclick="crmSetPipeline('aplicacao',this);crmLimparBadge()">Aplicação Lapidar<span class="crm-tab-badge" id="badgeAplicacao"></span></button>
@@ -4655,6 +4656,25 @@ const CRM_PIPELINES = {
     showAbord: false,
   },
 
+  quiz: {
+    label: 'Quiz',
+    sub: 'Quem respondeu o quiz da decisão — da resposta à reunião',
+    cols: [
+      { status:'quiz_respondido', label:'Quiz respondido',    color:'var(--amber)'  },
+      { status:'quiz_conversa',   label:'Em conversa',        color:'var(--teal)'   },
+      { status:'quiz_convite',    label:'Convite p/ reunião', color:'var(--purple)' },
+      { status:'ganho',           label:'Ganho direto',       color:'var(--g4)'     },
+      { status:'perdido',         label:'Perdido',            color:'var(--coral)'  },
+    ],
+    kpis: (ops) => [
+      { label:'Responderam',      val: ops.length,                                          color:'' },
+      { label:'Em conversa',      val: ops.filter(o=>o.status==='quiz_conversa').length,   color:'var(--teal)'   },
+      { label:'Convite p/ reun.', val: ops.filter(o=>o.status==='quiz_convite').length,    color:'var(--purple)' },
+      { label:'Ganhos diretos',   val: ops.filter(o=>o.status==='ganho').length,           color:'var(--g4)'     },
+    ],
+    showAbord: false,
+  },
+
   reativacao: {
     label: 'Reativação',
     sub: 'Diagnóstico Estratégico — do formulário à sessão',
@@ -4726,7 +4746,7 @@ const CRM_STATUS_PIPELINE_RULES = {
 const CRM_FUNIL_LABELS = {
   pc:'PC / Outbound', isca:'Isca', reativacao:'Reativação',
   bv:'BV (Novo Seguidor)', novo_seguidor:'Novo Seguidor', campanha:'Campanha',
-  aplicacao:'Aplicação Lapidar', outro:'Outro',
+  aplicacao:'Aplicação Lapidar', quiz:'Quiz', outro:'Outro',
 };
 const CRM_ORIGEM_LABELS = {
   instagram:'Instagram', indicacao:'Indicação', trafego_pago:'Tráfego Pago',
@@ -5085,6 +5105,8 @@ function crmCardHtml(op){
     : op.qualificacao_lead==='desqualificado'
     ? `<div style="font-size:9px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--coral);margin-top:3px">✗ DESQUALIFICADO${op.qualificacao_obs?' — '+crmEsc(op.qualificacao_obs.slice(0,30)):''}</div>`
     : '';
+  const quizLine = (op.funil==='quiz' && op.isca_nome)
+    ? `<div style="font-size:10px;color:var(--amber);margin-top:3px">Quiz: ${crmEsc(op.isca_nome)}</div>` : '';
   const atrasadoBorder = (op.proxima_acao && op.data_proxima_acao && op.data_proxima_acao < today())
     ? 'border-left:3px solid var(--coral);' : '';
   const dataEntBorder = op.data_entrada || op.created_at?.split('T')[0] || '';
@@ -5126,7 +5148,7 @@ function crmCardHtml(op){
           ${isNovo ? `<span style="font-size:9px;font-weight:700;letter-spacing:.06em;background:var(--g4);color:#fff;border-radius:3px;padding:1px 5px">NOVO</span>` : ''}
         </div>`;
     })()}
-    ${reuniaoLine}${acaoLine}${noshowLine}${qualifLine}
+    ${reuniaoLine}${acaoLine}${noshowLine}${qualifLine}${quizLine}
   </div>`;
 }
 
