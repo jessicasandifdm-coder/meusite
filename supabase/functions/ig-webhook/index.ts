@@ -1,7 +1,8 @@
 // ══════════════════════════════════════════════════
 // IG WEBHOOK — automação de comentário → DM (substitui o ManyChat)
 // 1. A Meta avisa aqui quando alguém comenta num post/reel do perfil.
-// 2. Se o comentário tem a palavra de uma automação ativa:
+// 2. Se o comentário tem a palavra de uma automação ativa (ou se a automação
+//    é de "qualquer comentário" naquele post):
 //    responde em público (sorteando uma das respostas) e manda a DM com botão.
 // 3. Tudo fica registrado em ig_disparos (um registro por comentário, sem repetir).
 //
@@ -78,7 +79,7 @@ async function graph(path: string, body: unknown) {
 
 type Automacao = {
   id: string; palavras: string[]; media_ids: string[]; respostas_publicas: string[];
-  dm_texto: string; botao_texto: string; botao_url: string;
+  dm_texto: string; botao_texto: string; botao_url: string; qualquer_comentario: boolean;
 };
 
 async function enviarDM(igId: string, commentId: string, a: Automacao) {
@@ -118,14 +119,25 @@ async function processarComentario(igId: string, v: any) {
   if (autor.id && autor.id === igId) return; // comentário da própria Jéssica: ignora (evita loop)
 
   const { data: automacoes } = await db.from("ig_automacoes")
-    .select("id,palavras,media_ids,respostas_publicas,dm_texto,botao_texto,botao_url")
+    .select("id,palavras,media_ids,respostas_publicas,dm_texto,botao_texto,botao_url,qualquer_comentario")
     .eq("ativo", true);
+  const lista = (automacoes as Automacao[]) || [];
 
-  const a = (automacoes as Automacao[] || []).find((x) =>
-    (x.media_ids.length === 0 || x.media_ids.includes(mediaId)) &&
-    x.palavras.some((p) => temPalavra(texto, p))
-  );
+  // 1º: automação de palavra-chave (a mais específica ganha)
+  // 2º: "qualquer comentário" — só nos posts escolhidos
+  const a = lista.find((x) =>
+      !x.qualquer_comentario &&
+      (x.media_ids.length === 0 || x.media_ids.includes(mediaId)) &&
+      x.palavras.some((p) => temPalavra(texto, p))
+    ) || lista.find((x) => x.qualquer_comentario && x.media_ids.includes(mediaId));
   if (!a) return;
+
+  // Uma DM por pessoa por post nessa automação (quem comenta de novo não recebe outra)
+  if (autor.id) {
+    const { count } = await db.from("ig_disparos").select("id", { count: "exact", head: true })
+      .eq("automacao_id", a.id).eq("ig_user_id", autor.id).eq("media_id", mediaId);
+    if ((count || 0) > 0) return;
+  }
 
   // Trava contra repetição: o comment_id é único
   const { error: dup } = await db.from("ig_disparos").insert({
