@@ -59,7 +59,7 @@
         <div class="auto-card-top">
           <div>
             <div class="auto-nome">${esc(a.nome || 'Sem nome')}</div>
-            <div class="auto-palavras">${a.palavras.map(p => `<span class="auto-kw">${esc(p)}</span>`).join('')}</div>
+            <div class="auto-palavras">${a.qualquer_comentario ? '<span class="auto-kw">Qualquer comentário</span>' : a.palavras.map(p => `<span class="auto-kw">${esc(p)}</span>`).join('')}</div>
           </div>
           <label class="auto-switch" title="${a.ativo ? 'Ligada' : 'Desligada'}">
             <input type="checkbox" ${a.ativo ? 'checked' : ''} onchange="autoToggle('${a.id}', this.checked)"><span></span>
@@ -123,17 +123,24 @@
         <label class="auto-lbl">Nome (só pra ti)</label>
         <input class="auto-in" id="afNome" value="${esc(a.nome)}" placeholder="Ex.: Quiz da decisão">
 
+        <label class="auto-lbl">Quando disparar</label>
+        <label class="auto-radio"><input type="radio" name="afGatilho" value="palavra" ${a.qualquer_comentario ? '' : 'checked'} onchange="autoGatilho()"> Quando comentar uma palavra</label>
+        <label class="auto-radio"><input type="radio" name="afGatilho" value="qualquer" ${a.qualquer_comentario ? 'checked' : ''} onchange="autoGatilho()"> Qualquer comentário (só nos posts que eu escolher)</label>
+
+        <div id="afPalavrasBox" style="display:${a.qualquer_comentario ? 'none' : 'block'}">
         <label class="auto-lbl">Palavra que a pessoa comenta</label>
         <input class="auto-in" id="afPalavras" value="${esc((a.palavras || []).join(', '))}" placeholder="Ex.: QUIZ  (se for mais de uma, separa por vírgula)">
         <p class="auto-hint">Não importa maiúscula, minúscula ou acento. A palavra pode estar no meio do comentário.</p>
+        </div>
+        <p class="auto-hint" id="afQualquerHint" style="display:${a.qualquer_comentario ? 'block' : 'none'}">Todo comentário nos posts escolhidos recebe resposta e DM, uma vez por pessoa. Se o comentário tiver a palavra de outra automação, vale a da palavra.</p>
 
         <label class="auto-lbl">Onde eu uso (anotação)</label>
         <input class="auto-in" id="afOnde" value="${esc(a.onde_usar)}" placeholder="Ex.: Reels curtos de comparação">
 
         <label class="auto-lbl">Em quais posts</label>
-        <label class="auto-radio"><input type="radio" name="afEscopo" value="todos" ${sel.size ? '' : 'checked'} onchange="autoEscopo()"> Todos os posts</label>
-        <label class="auto-radio"><input type="radio" name="afEscopo" value="escolher" ${sel.size ? 'checked' : ''} onchange="autoEscopo()"> Só nos posts que eu escolher</label>
-        <div id="afPostsBox" style="display:${sel.size ? 'block' : 'none'}">${listaPosts}</div>
+        <label class="auto-radio" id="afEscopoTodos" style="display:${a.qualquer_comentario ? 'none' : 'flex'}"><input type="radio" name="afEscopo" value="todos" ${sel.size || a.qualquer_comentario ? '' : 'checked'} onchange="autoEscopo()"> Todos os posts</label>
+        <label class="auto-radio"><input type="radio" name="afEscopo" value="escolher" ${sel.size || a.qualquer_comentario ? 'checked' : ''} onchange="autoEscopo()"> Só nos posts que eu escolher</label>
+        <div id="afPostsBox" style="display:${sel.size || a.qualquer_comentario ? 'block' : 'none'}">${listaPosts}</div>
 
         <label class="auto-lbl">Respostas públicas no comentário (o sistema sorteia uma)</label>
         ${resp.map((r, i) => `<input class="auto-in" id="afResp${i}" value="${esc(r)}" placeholder="Resposta ${i + 1}">`).join('')}
@@ -170,8 +177,17 @@
     document.getElementById('afPostsBox').style.display = escolher ? 'block' : 'none';
   };
 
+  window.autoGatilho = function () {
+    const qualquer = document.querySelector('input[name=afGatilho]:checked').value === 'qualquer';
+    document.getElementById('afPalavrasBox').style.display = qualquer ? 'none' : 'block';
+    document.getElementById('afQualquerHint').style.display = qualquer ? 'block' : 'none';
+    document.getElementById('afEscopoTodos').style.display = qualquer ? 'none' : 'flex';
+    if (qualquer) document.querySelector('input[name=afEscopo][value=escolher]').checked = true;
+    autoEscopo();
+  };
+
   window.autoNova = function () {
-    editando = { nome: '', palavras: [], media_ids: [], onde_usar: '', respostas_publicas: [], dm_texto: '', botao_texto: '', botao_url: '', ativo: false };
+    editando = { nome: '', palavras: [], qualquer_comentario: false, media_ids: [], onde_usar: '', respostas_publicas: [], dm_texto: '', botao_texto: '', botao_url: '', ativo: false };
     render();
   };
 
@@ -185,11 +201,13 @@
   window.autoSalvar = async function () {
     const msg = document.getElementById('afMsg');
     const v = id => document.getElementById(id).value.trim();
-    const escolher = document.querySelector('input[name=afEscopo]:checked').value === 'escolher';
+    const qualquer = document.querySelector('input[name=afGatilho]:checked').value === 'qualquer';
+    const escolher = qualquer || document.querySelector('input[name=afEscopo]:checked').value === 'escolher';
     const media = escolher ? [...document.querySelectorAll('#afPostsBox input[type=checkbox]:checked')].map(i => i.value) : [];
     const dados = {
       nome: v('afNome'),
-      palavras: v('afPalavras').split(',').map(s => s.trim()).filter(Boolean),
+      palavras: qualquer ? [] : v('afPalavras').split(',').map(s => s.trim()).filter(Boolean),
+      qualquer_comentario: qualquer,
       onde_usar: v('afOnde'),
       media_ids: media,
       respostas_publicas: [0, 1, 2].map(i => v('afResp' + i)).filter(Boolean),
@@ -198,7 +216,8 @@
       botao_url: v('afLink'),
       ativo: document.getElementById('afAtivo').checked,
     };
-    if (!dados.palavras.length) { msg.textContent = 'Coloca pelo menos uma palavra.'; return; }
+    if (!qualquer && !dados.palavras.length) { msg.textContent = 'Coloca pelo menos uma palavra.'; return; }
+    if (qualquer && !media.length) { msg.textContent = 'Pra "qualquer comentário", escolhe o post (ou os posts).'; return; }
     if (!dados.dm_texto) { msg.textContent = 'Escreve a mensagem da DM.'; return; }
     if ((dados.botao_texto && !dados.botao_url) || (!dados.botao_texto && dados.botao_url)) { msg.textContent = 'O botão precisa de texto e link.'; return; }
     if (dados.botao_url && !/^https:\/\//i.test(dados.botao_url)) { msg.textContent = 'O link precisa começar com https://'; return; }
@@ -206,7 +225,7 @@
 
     // Aviso se a mesma palavra já está ligada em outra automação para todos os posts
     const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-    const conflito = dados.ativo && automacoes.find(o => o.id !== editando.id && o.ativo &&
+    const conflito = dados.ativo && !qualquer && automacoes.find(o => !o.qualquer_comentario && o.id !== editando.id && o.ativo &&
       o.palavras.some(p => dados.palavras.some(q => norm(p) === norm(q))) &&
       (!o.media_ids.length || !media.length || o.media_ids.some(m => media.includes(m))));
     if (conflito && !confirm(`A automação "${conflito.nome}" já usa essa palavra nos mesmos posts. Só uma delas vai responder. Salvar mesmo assim?`)) return;
