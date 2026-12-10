@@ -227,6 +227,7 @@ function pCardHtml(p, prog, hoje, colCor) {
             ? `<button class="btn btn-secondary btn-sm" style="font-size:10px;padding:2px 7px;color:var(--green);border-color:var(--green)20" onclick="pConcluir('${p.id}')">✓</button>`
             : `<button class="btn btn-secondary btn-sm" style="font-size:10px;padding:2px 7px;color:var(--text3)" onclick="pDesconcluir('${p.id}')" title="Reabrir">↩</button>`}
           <button class="btn btn-secondary btn-sm" style="font-size:10px;padding:2px 7px" onclick="pAbrirForm('${p.id}')">✏</button>
+          <button class="btn btn-secondary btn-sm" style="font-size:10px;padding:2px 7px;color:var(--red)" onclick="pExcluir('${p.id}')" title="Excluir">🗑</button>
         </div>
       </div>
     </div>`;
@@ -280,6 +281,7 @@ async function pAbrirDetalhe(id) {
       </div>
       <div style="display:flex;gap:8px;flex-shrink:0">
         <button class="btn btn-secondary btn-sm" onclick="pAbrirForm('${id}')">✏ Editar</button>
+        <button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red)" onclick="pExcluir('${id}')">🗑 Excluir</button>
         ${p.status!=='concluido'
           ? `<button class="btn btn-secondary btn-sm" style="color:var(--green);border-color:var(--green)" onclick="pConcluir('${id}')">✓ Concluir</button>`
           : `<button class="btn btn-secondary btn-sm" style="color:var(--text3)" onclick="pDesconcluir('${id}')">↩ Reabrir</button>`}
@@ -452,6 +454,7 @@ function pAbrirForm(id) {
       <input class="esc-input" id="pf-resultado" value="${escEsc(p?.resultado_esperado||'')}" placeholder="Como saberemos que foi concluído com sucesso?">
     </div>
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
+      ${p?`<button class="btn btn-secondary btn-sm" style="color:var(--red);border-color:var(--red);margin-right:auto" onclick="pExcluir('${p.id}')">🗑 Excluir</button>`:''}
       ${p&&p.status!=='concluido'?`<button class="btn btn-secondary btn-sm" style="color:var(--green);border-color:var(--green)" onclick="pConcluir('${p.id}');escFecharModal()">✓ Concluir</button>`:''}
       ${p&&p.status==='concluido'?`<button class="btn btn-secondary btn-sm" style="color:var(--text3)" onclick="pDesconcluir('${p.id}');escFecharModal()">↩ Reabrir</button>`:''}
       <button class="btn btn-secondary" onclick="escFecharModal()">Cancelar</button>
@@ -550,6 +553,52 @@ async function pDesconcluir(id) {
     if (_pDetalheId===id) await pAbrirDetalhe(id);
     else { pRenderKpis(); await pRenderKanban(); }
   } catch(e) { console.error(e); escToast('Erro ao reabrir projeto.'); }
+}
+
+// ── EXCLUIR PROJETO ──
+// Apaga o projeto e as tarefas vinculadas a ele (as tarefas também somem do Google Tarefas).
+async function pExcluir(id) {
+  const p = _projetosCache.find(x=>x.id===id);
+  const nome = p && p.nome ? '"'+p.nome+'"' : 'este projeto';
+  const H = {'apikey':ESC_SUPA_KEY,'Authorization':'Bearer '+ESC_SUPA_KEY};
+  try {
+    let vinculadas = [];
+    try { vinculadas = await escGet('/rest/v1/escritorio_tarefas?projeto_id=eq.'+encodeURIComponent(id)+'&select=id,responsavel_id'); } catch(e) {}
+    const n = vinculadas.length;
+    const eu = escDono();
+    const deOutras = vinculadas.filter(t=>t.responsavel_id && t.responsavel_id!==eu).length;
+    let msg = 'Excluir o projeto '+nome+'?\n\n';
+    if (n > 0) {
+      msg += 'As '+n+' tarefa'+(n>1?'s':'')+' vinculada'+(n>1?'s':'')+' a ele também serão excluída'+(n>1?'s':'')+'.';
+      if (deOutras > 0) msg += '\n('+deOutras+' '+(deOutras>1?'são':'é')+' de outra pessoa.)';
+      msg += '\n\n';
+    }
+    msg += 'Não dá para desfazer.';
+    if (!confirm(msg)) return;
+
+    const r = await fetch(ESC_SUPA_URL+'/rest/v1/escritorio_projetos?id=eq.'+encodeURIComponent(id), {
+      method:'DELETE', headers:{...H,'Prefer':'return=representation'}
+    });
+    if (!r.ok) { escToast('Erro ao excluir projeto. ('+r.status+')'); return; }
+    const apagados = await r.json();
+    // sem permissão o banco não dá erro, só não apaga nada
+    if (!Array.isArray(apagados) || !apagados.length) { escToast('Não consegui excluir. Saia e entre de novo no escritório.'); return; }
+
+    if (n > 0) {
+      const rt = await fetch(ESC_SUPA_URL+'/rest/v1/escritorio_tarefas?projeto_id=eq.'+encodeURIComponent(id), { method:'DELETE', headers:H });
+      if (!rt.ok) escToast('Projeto excluído, mas houve erro ao excluir as tarefas dele.');
+    }
+
+    const estavaNoDetalhe = !!document.getElementById('pdet-tarefas');
+    const idx = _projetosCache.findIndex(x=>x.id===id);
+    if (idx>=0) _projetosCache.splice(idx,1);
+    if (typeof _tarefasCache!=='undefined') _tarefasCache = _tarefasCache.filter(t=>t.projeto_id!==id);
+    if (_pDetalheId===id) _pDetalheId = null;
+    escFecharModal();
+    escToast('Projeto excluído.');
+    if (estavaNoDetalhe) escNavegar('projetos');
+    else { pRenderKpis(); await pRenderKanban(); }
+  } catch(e) { console.error(e); escToast('Erro ao excluir projeto.'); }
 }
 
 // ── INTEGRAÇÃO COM TAREFAS ──

@@ -327,6 +327,7 @@ function tItemHtml(t, hoje) {
         ${t.status !== 'concluida' ? `
           <button onclick="tConcluir('${t.id}')" title="Concluir" style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--text3);padding:3px 7px;cursor:pointer;font-size:12px" onmouseenter="this.style.borderColor='var(--green)';this.style.color='var(--green)'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">✓</button>
         ` : ''}
+        <button onclick="tExcluir('${t.id}')" title="Excluir" style="background:none;border:1px solid var(--border);border-radius:4px;color:var(--text3);padding:3px 7px;cursor:pointer;font-size:12px" onmouseenter="this.style.borderColor='var(--red)';this.style.color='var(--red)'" onmouseleave="this.style.borderColor='var(--border)';this.style.color='var(--text3)'">🗑</button>
       </div>
     </div>`;
 }
@@ -414,6 +415,7 @@ function tAbrirForm(idTarefa) {
     </div>
     ${t?.status === 'concluida' && t?.concluida_em ? `<div style="font-size:12px;color:var(--green);margin-bottom:12px">✓ Concluída em ${new Date(t.concluida_em).toLocaleDateString('pt-BR')}</div>` : ''}
     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
+      ${t ? `<button class="btn btn-secondary btn-sm" onclick="tExcluir('${t.id}')" style="color:var(--red);border-color:var(--red);margin-right:auto">🗑 Excluir</button>` : ''}
       ${t && t.status !== 'concluida' ? `<button class="btn btn-secondary btn-sm" onclick="tConcluir('${t.id}');escFecharModal()" style="color:var(--green);border-color:var(--green)">✓ Concluir</button>` : ''}
       <button class="btn btn-secondary" onclick="escFecharModal()">Cancelar</button>
       <button class="btn btn-primary" onclick="tSalvar()">${t ? 'Salvar alterações' : 'Criar tarefa'}</button>
@@ -503,6 +505,34 @@ async function tConcluir(id) {
     tRenderLista();
   } catch(e) {
     escToast('Erro ao concluir tarefa.');
+  }
+}
+
+// ── EXCLUIR ──
+// Apaga de vez (diferente de concluir). O banco avisa o Google, que também remove a tarefa de lá.
+async function tExcluir(id) {
+  const t = _tarefasCache.find(x => x.id === id)
+    || (typeof _pDetTarefas !== 'undefined' ? _pDetTarefas.find(x => x.id === id) : null);
+  const nome = t && t.titulo ? '"' + t.titulo + '"' : 'esta tarefa';
+  if (!confirm('Excluir ' + nome + '?\n\nA tarefa some do escritório e do seu Google Tarefas. Não dá para desfazer.')) return;
+  try {
+    const r = await fetch(ESC_SUPA_URL + '/rest/v1/escritorio_tarefas?id=eq.' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: { 'apikey': ESC_SUPA_KEY, 'Authorization': 'Bearer ' + ESC_SUPA_KEY, 'Prefer': 'return=representation' }
+    });
+    if (!r.ok) { escToast('Erro ao excluir tarefa (' + r.status + ').'); return; }
+    const apagadas = await r.json();
+    // sem permissão o banco não dá erro, só não apaga nada
+    if (!Array.isArray(apagadas) || !apagadas.length) { escToast('Não consegui excluir. Saia e entre de novo no escritório.'); return; }
+    _tarefasCache = _tarefasCache.filter(x => x.id !== id);
+    if (typeof _pDetTarefas !== 'undefined') _pDetTarefas = _pDetTarefas.filter(x => x.id !== id);
+    escFecharModal();
+    escToast('Tarefa excluída.');
+    if (document.getElementById('pdet-tarefas')) pDetRenderTarefas();
+    else { tRenderKpis(); tRenderLista(); }
+  } catch (e) {
+    console.error(e);
+    escToast('Erro ao excluir tarefa.');
   }
 }
 
