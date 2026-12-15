@@ -1,0 +1,206 @@
+/* ══════════════════════════════════════════════════
+   FOLLOW-UPS — cadência pós-reunião para o WhatsApp
+   Tabelas: followup_contatos (lojista) e followup_mensagens (cadência).
+   A tarefa da manhã (Claude) lê as anotações do Gemini das reuniões
+   e cria as mensagens. Aqui a equipe só copia, envia e marca.
+   Sem API do WhatsApp: o envio é manual.
+   ══════════════════════════════════════════════════ */
+(function () {
+  const BASE = 'https://lnfghtlrzoioaotamzvy.supabase.co';
+  const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxuZmdodGxyem9pb2FvdGFtenZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY3MDg5MTMsImV4cCI6MjA5MjI4NDkxM30.lNHckve8P--rp9axdwZ6v6zTl4LLnk-1xY_kJS3wfFo';
+  // O js-auth.js troca o Authorization pelo token da usuária logada
+  const H = { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' };
+
+  let contatos = [];
+  let msgs = [];
+  let aba = 'hoje'; // hoje | proximos | lojistas
+  let editMsg = null; // id da mensagem em edição
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const root = () => document.getElementById('fuRoot');
+  const hojeISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+  const fmt = iso => { const [y, m, d] = iso.split('-'); return d + '/' + m; };
+  const diaSemana = iso => ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(iso + 'T12:00:00').getDay()];
+  const contato = id => contatos.find(c => c.id === id) || {};
+  const usuaria = () => { try { return (JSON.parse(localStorage.getItem('js_auth_session')) || {}).email || ''; } catch (e) { return ''; } };
+
+  async function api(path, opts = {}) {
+    const r = await fetch(BASE + '/rest/v1/' + path, Object.assign({ headers: H }, opts));
+    if (!r.ok) throw new Error('HTTP ' + r.status + ': ' + (await r.text()));
+    return r.status === 204 ? null : r.json().catch(() => null);
+  }
+
+  async function carregar() {
+    [contatos, msgs] = await Promise.all([
+      api('followup_contatos?select=*&order=reuniao_data.desc'),
+      api('followup_mensagens?select=*&order=data_envio.asc,ordem.asc'),
+    ]);
+  }
+
+  function waLink(c, texto) {
+    const n = String(c.whatsapp || '').replace(/\D/g, '');
+    if (!n) return '';
+    const num = n.length <= 11 ? '55' + n : n;
+    return 'https://wa.me/' + num + '?text=' + encodeURIComponent(texto);
+  }
+
+  function cardMsg(m, mostrarAtraso) {
+    const c = contato(m.contato_id);
+    const atrasada = mostrarAtraso && m.data_envio < hojeISO();
+    const editando = editMsg === m.id;
+    const link = waLink(c, m.texto);
+    return `
+    <div class="fu-msg ${m.enviado ? 'fu-enviada' : ''}">
+      <div class="fu-msg-top">
+        <div>
+          <div class="fu-nome">${esc(c.nome)} <span class="fu-etapa">mensagem ${m.ordem}</span></div>
+          <div class="fu-obj">${esc(m.objetivo || '')} · ${diaSemana(m.data_envio)} ${fmt(m.data_envio)}${atrasada ? ' <span class="fu-atraso">atrasada</span>' : ''}</div>
+        </div>
+      </div>
+      ${editando
+        ? `<textarea class="auto-in auto-ta fu-ta" id="fuTa-${m.id}" rows="10">${esc(m.texto)}</textarea>`
+        : `<div class="fu-texto">${esc(m.texto)}</div>`}
+      <div class="auto-actions">
+        ${editando
+          ? `<button class="btn-pri" onclick="fuSalvarTexto('${m.id}')">Salvar</button><button class="btn-sec" onclick="fuEditar(null)">Cancelar</button>`
+          : `<button class="btn-pri" onclick="fuCopiar('${m.id}', this)">Copiar</button>
+             ${link ? `<a class="btn-sec" href="${link}" target="_blank" rel="noopener">Abrir no WhatsApp</a>` : ''}
+             ${m.enviado
+               ? `<button class="btn-sec" onclick="fuMarcar('${m.id}', false)">Desmarcar</button>`
+               : `<button class="btn-sec" onclick="fuMarcar('${m.id}', true)">Marcar como enviada</button>`}
+             <button class="btn-sec" onclick="fuEditar('${m.id}')">Editar texto</button>`}
+      </div>
+    </div>`;
+  }
+
+  function ativas() {
+    const ok = new Set(contatos.filter(c => c.status === 'em_andamento').map(c => c.id));
+    return msgs.filter(m => ok.has(m.contato_id));
+  }
+
+  function viewHoje() {
+    const h = hojeISO();
+    const lista = ativas().filter(m => !m.enviado && m.data_envio <= h);
+    const enviadasHoje = ativas().filter(m => m.enviado && m.enviado_em && m.enviado_em.slice(0, 10) === h);
+    return `
+      ${lista.length ? lista.map(m => cardMsg(m, true)).join('') : '<p class="auto-vazio">Nada para enviar hoje.</p>'}
+      ${enviadasHoje.length ? `<div class="auto-lbl" style="margin-top:22px">Enviadas hoje</div>${enviadasHoje.map(m => cardMsg(m, false)).join('')}` : ''}`;
+  }
+
+  function viewProximos() {
+    const h = hojeISO();
+    const lista = ativas().filter(m => !m.enviado && m.data_envio > h);
+    if (!lista.length) return '<p class="auto-vazio">Nenhuma mensagem programada para os próximos dias.</p>';
+    let html = '', dia = '';
+    lista.forEach(m => {
+      if (m.data_envio !== dia) { dia = m.data_envio; html += `<div class="auto-lbl" style="margin-top:18px">${diaSemana(dia)} ${fmt(dia)}</div>`; }
+      html += cardMsg(m, false);
+    });
+    return html;
+  }
+
+  function viewLojistas() {
+    if (!contatos.length) return '<p class="auto-vazio">Nenhuma lojista em follow-up ainda.</p>';
+    const rotulo = { em_andamento: 'Em andamento', fechou: 'Fechou', perdeu: 'Não fechou', pausado: 'Pausado' };
+    return `<div class="auto-grid">${contatos.map(c => {
+      const ms = msgs.filter(m => m.contato_id === c.id);
+      const env = ms.filter(m => m.enviado).length;
+      return `
+      <div class="auto-card">
+        <div>
+          <div class="auto-nome">${esc(c.nome)}</div>
+          <div class="auto-meta">${c.loja ? esc(c.loja) + ' · ' : ''}reunião ${c.reuniao_data ? fmt(c.reuniao_data) : ''}${c.reuniao_link ? ` · <a href="${esc(c.reuniao_link)}" target="_blank" rel="noopener">anotações</a>` : ''}</div>
+        </div>
+        ${c.resumo ? `<div class="fu-resumo">${esc(c.resumo)}</div>` : ''}
+        ${c.combinado ? `<div class="fu-resumo"><b>Combinado:</b> ${esc(c.combinado)}</div>` : ''}
+        <div class="auto-stats"><span><b>${env}/${ms.length}</b> mensagens enviadas</span></div>
+        <label class="auto-lbl" style="margin-top:4px">WhatsApp</label>
+        <input class="auto-in" placeholder="(51) 99999-9999" value="${esc(c.whatsapp || '')}" onchange="fuWhats('${c.id}', this.value)">
+        <label class="auto-lbl" style="margin-top:4px">Situação</label>
+        <select class="auto-in" onchange="fuStatus('${c.id}', this.value)">
+          ${Object.keys(rotulo).map(k => `<option value="${k}" ${c.status === k ? 'selected' : ''}>${rotulo[k]}</option>`).join('')}
+        </select>
+        <div class="auto-hint">Marcando "Fechou", "Não fechou" ou "Pausado", as mensagens dela saem da lista do dia.</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
+  function render() {
+    const h = hojeISO();
+    const nHoje = ativas().filter(m => !m.enviado && m.data_envio <= h).length;
+    const corpo = aba === 'hoje' ? viewHoje() : aba === 'proximos' ? viewProximos() : viewLojistas();
+    root().innerHTML = `
+      <div class="auto-head">
+        <div>
+          <div class="section-title" style="margin-bottom:4px">Follow-ups</div>
+          <div class="auto-hint">Cadência de WhatsApp de quem fez reunião e ainda não fechou. Toda manhã as reuniões novas entram aqui sozinhas. É só copiar, enviar e marcar.</div>
+        </div>
+        <button class="btn-sec" onclick="renderFollowups()">Atualizar</button>
+      </div>
+      <div class="fu-tabs">
+        <button class="fu-tab ${aba === 'hoje' ? 'on' : ''}" onclick="fuAba('hoje')">Para hoje${nHoje ? ` <span class="fu-badge">${nHoje}</span>` : ''}</button>
+        <button class="fu-tab ${aba === 'proximos' ? 'on' : ''}" onclick="fuAba('proximos')">Próximos dias</button>
+        <button class="fu-tab ${aba === 'lojistas' ? 'on' : ''}" onclick="fuAba('lojistas')">Lojistas</button>
+      </div>
+      <div class="fu-body">${corpo}</div>`;
+  }
+
+  window.fuAba = function (a) { aba = a; editMsg = null; render(); };
+  window.fuEditar = function (id) { editMsg = id; render(); };
+
+  window.fuCopiar = async function (id, btn) {
+    const m = msgs.find(x => x.id === id);
+    try { await navigator.clipboard.writeText(m.texto); }
+    catch (e) {
+      const t = document.createElement('textarea'); t.value = m.texto; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+    }
+    btn.textContent = 'Copiado ✓';
+    setTimeout(() => { btn.textContent = 'Copiar'; }, 1800);
+  };
+
+  window.fuMarcar = async function (id, enviado) {
+    const body = enviado ? { enviado: true, enviado_em: new Date().toISOString(), enviado_por: usuaria() } : { enviado: false, enviado_em: null, enviado_por: null };
+    try {
+      await api('followup_mensagens?id=eq.' + id, { method: 'PATCH', body: JSON.stringify(body) });
+      Object.assign(msgs.find(x => x.id === id), body);
+      render();
+    } catch (e) { alertaErro(e); }
+  };
+
+  window.fuSalvarTexto = async function (id) {
+    const texto = document.getElementById('fuTa-' + id).value;
+    try {
+      await api('followup_mensagens?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ texto }) });
+      msgs.find(x => x.id === id).texto = texto;
+      editMsg = null; render();
+    } catch (e) { alertaErro(e); }
+  };
+
+  window.fuStatus = async function (id, status) {
+    try {
+      await api('followup_contatos?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ status }) });
+      contato(id).status = status; render();
+    } catch (e) { alertaErro(e); }
+  };
+
+  window.fuWhats = async function (id, whatsapp) {
+    try {
+      await api('followup_contatos?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ whatsapp }) });
+      contato(id).whatsapp = whatsapp;
+    } catch (e) { alertaErro(e); }
+  };
+
+  function alertaErro(e) {
+    const el = document.createElement('div');
+    el.className = 'auto-aviso';
+    el.textContent = 'Não consegui salvar: ' + e.message;
+    root().prepend(el);
+    setTimeout(() => el.remove(), 6000);
+  }
+
+  window.renderFollowups = async function () {
+    root().innerHTML = '<p class="auto-vazio">Carregando follow-ups...</p>';
+    try { await carregar(); render(); }
+    catch (e) { root().innerHTML = `<p class="auto-vazio">Não consegui carregar: ${esc(e.message)}</p>`; }
+  };
+})();

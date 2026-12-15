@@ -7,6 +7,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="/js-auth.js"></script>
 <script src="/automacoes.js"></script>
+<script src="/followups.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -633,6 +634,32 @@ button{font-family:var(--font)}
 .cerebro-fu-desc{font-size:12px;color:var(--text3)}
 
 
+
+/* ── FOLLOW-UPS (WhatsApp pós-reunião) ── */
+#tab-followups .btn-sec{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+#tab-followups .btn-sec:hover{border-color:var(--g3)}
+#tab-followups .btn-pri{background:var(--g2);border:1px solid var(--g3);border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-size:13px;font-weight:500;padding:8px 16px;cursor:pointer}
+#tab-followups .btn-pri:hover{background:var(--g3)}
+#tab-followups .section-title{font-family:var(--display);font-size:20px;font-weight:600;color:var(--text)}
+#tab-followups .auto-in{box-sizing:border-box}
+#tab-followups select.auto-in{appearance:auto}
+#tab-followups a{color:var(--g4)}
+.fu-tabs{display:flex;gap:6px;margin:16px 0 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.fu-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--text2);font-family:var(--font);font-size:14px;padding:8px 12px;cursor:pointer;margin-bottom:-1px}
+.fu-tab.on{color:var(--text);border-bottom-color:var(--g3)}
+.fu-badge{background:var(--g2);color:#fff;border-radius:20px;font-size:11px;padding:1px 7px;margin-left:4px}
+.fu-body{max-width:760px}
+.fu-msg{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px}
+.fu-enviada{opacity:.55}
+.fu-nome{font-family:var(--display);font-size:15px;font-weight:600;color:var(--text)}
+.fu-etapa{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--g4);background:rgba(45,106,79,.25);padding:2px 8px;border-radius:20px;margin-left:6px}
+.fu-obj{font-size:12px;color:var(--text2);margin-top:3px}
+.fu-atraso{color:var(--amber);font-weight:500}
+.fu-texto{white-space:pre-wrap;font-size:14px;line-height:1.55;color:var(--text);background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 14px}
+.fu-ta{min-height:200px}
+.fu-resumo{font-size:13px;color:var(--text2);line-height:1.5}
+.fu-resumo b{color:var(--text)}
+
 /* ── AUTOMAÇÕES (comentário → DM) ── */
 #tab-automacoes .btn-sec{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;cursor:pointer}
 #tab-automacoes .btn-sec:hover{border-color:var(--g3)}
@@ -715,6 +742,7 @@ button{font-family:var(--font)}
     <button class="nav-btn" onclick="showTab('scripts')">Scripts</button>
     <button class="nav-btn" onclick="showTab('materiais')">Materiais</button>
     <button class="nav-btn" onclick="showTab('automacoes')">Automações</button>
+    <button class="nav-btn" onclick="showTab('followups')">Follow-ups</button>
     <button class="nav-btn" onclick="showTab('visao')">Visão Geral</button>
   <button class="nav-btn" onclick="showTab('escritorio')">🏢 Escritório</button>
   </nav>
@@ -1660,6 +1688,11 @@ button{font-family:var(--font)}
 <!-- AUTOMAÇÕES (comentário → DM) — lógica em /automacoes.js -->
 <!-- ═══════════════════════════════════════════════ -->
 <div class="tab-content" id="tab-automacoes"><div id="autoRoot"></div></div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!-- FOLLOW-UPS (cadência pós-reunião no WhatsApp) — lógica em /followups.js -->
+<!-- ═══════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-followups"><div id="fuRoot"></div></div>
 
 <!-- ═══════════════════════════════════════════════ -->
 <!-- GUIA DE USO -->
@@ -2700,6 +2733,7 @@ function showTab(id){
   if(id==='trafego'){renderTrafego();}
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
+  if(id==='followups'){renderFollowups();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
   if(id==='escritorio'){ escCarregarModulo(); }
@@ -2717,6 +2751,7 @@ function showTabByName(id){
   if(id==='trafego'){renderTrafego();}
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
+  if(id==='followups'){renderFollowups();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
   if(id==='escritorio'){ escCarregarModulo(); }
