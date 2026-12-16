@@ -38,7 +38,16 @@
   }
 
   // Qual follow-up está pendente para esta lojista (null se nenhum)
+  // Textos do script PC 2027 para a conversa
+  const PROX_PASSO = 'Que bom!\n\nO próximo passo é um bate-papo rápido comigo, de 15 a 20 minutos no máximo.\n\nQuero conhecer um pouco dos teus planos para a loja em 2027, te explicar a proposta e entender se realmente faz sentido para o momento do teu negócio.\n\nSei que dezembro é corrido, então quero deixar essa conversa bem objetiva.\n\nTenho [dia] às [horário] ou [dia] às [horário, depois das 18h]. Qual fica melhor?';
+  const saudacao = p => { const m = (p.fu1_texto || '').match(/^Oi(, [^!]+)?!/); return m ? m[0] : 'Oi!'; };
+  const fuConversa = p => saudacao(p) + ' Para facilitar, abriu mais um horário: [dia] às [hora]. Consegue nesse?';
+
   function fuPendente(p) {
+    if (p.status === 'respondeu') {
+      const ult = p.ultimo_contato_em || p.respondeu_em;
+      return ult && Date.now() - new Date(ult).getTime() >= 2 * DIA ? 'c' : null;
+    }
     if (p.tipo === 'boas_vindas' || p.status !== 'abordado' || !p.abordado_em) return null;
     const desde = Date.now() - new Date(p.abordado_em).getTime();
     if (!p.fu1_enviado_em) return desde >= DIA ? 1 : null;
@@ -71,6 +80,7 @@
           ${ed ? `<button class="btn-pri" onclick="prSalvarTexto('${p.id}')">Salvar</button><button class="btn-sec" onclick="prCancelar()">Cancelar</button>` : `
           <button class="btn-pri" onclick="prCopiar('${p.id}', 'mensagem', this)">Copiar</button>
           <button class="btn-sec" onclick="prAbordei('${p.id}')">${p.tipo === 'boas_vindas' ? 'Enviei' : 'Abordei'}</button>
+          <button class="btn-sec" onclick="prJaAbordada('${p.id}')">Já abordada antes</button>
           <button class="btn-sec" onclick="prPedirMotivo('${p.id}')">${p.tipo === 'boas_vindas' ? 'Não é lojista / não serve' : 'Não qualificado'}</button>
           <button class="btn-sec" onclick="prEditar('${p.id}')">Editar texto</button>`}
         </div>`}
@@ -78,6 +88,20 @@
   }
 
   function cardFollow(p, n) {
+    if (n === 'c') return `
+    <div class="fu-msg">
+      <div>
+        <div class="fu-nome">${perfilLink(p)} <span class="fu-etapa">conversa parada</span></div>
+        <div class="fu-obj">Último contato em ${fmt(diaLocal(p.ultimo_contato_em || p.respondeu_em))}. Retomar a conversa (troque [dia] e [hora] antes de enviar).</div>
+      </div>
+      <div class="fu-texto">${esc(fuConversa(p))}</div>
+      <div class="auto-actions">
+        <button class="btn-pri" onclick="prCopiarTexto(this, ${JSON.stringify(fuConversa(p)).replace(/"/g, '&quot;')})">Copiar</button>
+        <button class="btn-sec" onclick="prContato('${p.id}', true)">Enviei</button>
+        <button class="btn-sec" onclick="prAbrirAgenda('${p.id}'); prAba('conversa')">Agendou reunião</button>
+        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>
+      </div>
+    </div>`;
     return `
     <div class="fu-msg">
       <div>
@@ -96,7 +120,7 @@
   function viewBoas() {
     const lista = perfis.filter(p => p.tipo === 'boas_vindas' && p.status === 'na_lista');
     if (!lista.length) return '<p class="auto-vazio">Nenhuma boas-vindas pendente. A lista de novos seguidores do Muse aparece aqui.</p>';
-    return `<p class="auto-hint" style="margin-bottom:14px">Mensagem leve, só para abrir conversa. Se ela responder, marca em Abordadas e segue o papo levando para a imersão. Sem follow-up se não responder.</p>` +
+    return `<p class="auto-hint" style="margin-bottom:14px">Mensagem leve, só para abrir conversa. Se ela responder, marca em Conversas e segue o papo levando para a imersão. Sem follow-up se não responder.</p>` +
       lista.map(cardEnviar).join('');
   }
 
@@ -113,24 +137,43 @@
     return itens.map(([p, n]) => cardFollow(p, n)).join('');
   }
 
-  function viewConversa() {
-    const ab = perfis.filter(p => ['abordado', 'respondeu', 'agendou'].includes(p.status));
-    if (!ab.length) return '<p class="auto-vazio">Ninguém abordado ainda.</p>';
-    const rot = { abordado: 'Aguardando resposta', respondeu: 'Respondeu', agendou: 'Agendou reunião' };
-    const ordem = { respondeu: 0, abordado: 1, agendou: 2 };
-    ab.sort((a, b) => ordem[a.status] - ordem[b.status]);
-    return `<div class="pr-tabela">${ab.map(p => `
+  function linhaConversa(p) {
+    const tag = `${esc(p.nome || '')} · ${p.tipo === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}${p.post_ref_link ? ` · <a href="${esc(p.post_ref_link)}" target="_blank" rel="noopener">post citado</a>` : ''}`;
+    let info = '', botoes = '';
+    if (p.status === 'abordado') {
+      info = 'Abordada em ' + fmt(diaLocal(p.abordado_em)) + (p.fu2_enviado_em ? ' · 2 follow-ups enviados' : p.fu1_enviado_em ? ' · 1 follow-up enviado' : '');
+      botoes = `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Ela respondeu</button>
+        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>`;
+    } else if (p.status === 'respondeu') {
+      info = 'Último contato ' + fmt(diaLocal(p.ultimo_contato_em || p.respondeu_em));
+      botoes = `${p.tipo !== 'boas_vindas' ? `<button class="btn-sec" onclick="prCopiarTexto(this, ${JSON.stringify(PROX_PASSO).replace(/"/g, '&quot;')})">Copiar próximo passo (convite)</button>` : ''}
+        <button class="btn-sec" onclick="prContato('${p.id}', false)">Falei com ela hoje</button>
+        <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>
+        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>`;
+    } else if (p.status === 'agendou') {
+      info = 'Reunião agendada em ' + fmt(diaLocal(p.agendou_em));
+      botoes = p.oportunidade_id ? `<span class="pr-crm">no CRM ✓</span>` : '';
+    }
+    return `
       <div class="pr-linha">
-        <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')} · ${p.tipo === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}${p.post_ref_link ? ` · <a href="${esc(p.post_ref_link)}" target="_blank" rel="noopener">post citado</a>` : ''}</span></div>
-        <div class="pr-sit pr-${p.status}">${rot[p.status]}</div>
-        <div class="pr-acoes">
-          ${p.status === 'abordado' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Respondeu</button>` : ''}
-          ${p.status !== 'agendou' ? `<button class="btn-sec" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>` : ''}
-          ${p.status !== 'agendou' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>` : ''}
-          ${p.oportunidade_id ? `<span class="pr-crm">no CRM ✓</span>` : ''}
-        </div>
+        <div class="pr-quem">${perfilLink(p)}<span>${tag}</span><span>${info}</span></div>
+        <div class="pr-acoes">${botoes}</div>
         ${agendando === p.id ? formAgenda(p) : ''}
-      </div>`).join('')}</div>`;
+      </div>`;
+  }
+
+  function viewConversa() {
+    const grupo = (titulo, st, dica) => {
+      const ps = perfis.filter(p => p.status === st);
+      if (!ps.length) return '';
+      return `<div class="auto-lbl" style="margin-top:16px">${titulo} (${ps.length})</div>
+        ${dica ? `<div class="auto-hint" style="margin-bottom:8px">${dica}</div>` : ''}
+        <div class="pr-tabela">${ps.map(linhaConversa).join('')}</div>`;
+    };
+    const html = grupo('Em conversa', 'respondeu', 'Ela respondeu: siga o script até o convite. Se a conversa parar 2 dias, ela aparece em Follow-ups.') +
+      grupo('Aguardando resposta', 'abordado', 'Os follow-ups de 24h e 72h aparecem sozinhos na aba Follow-ups.') +
+      grupo('Reunião agendada', 'agendou', 'Já estão no CRM. Daqui pra frente, tudo pelo card.');
+    return html || '<p class="auto-vazio">Ninguém abordado ainda.</p>';
   }
 
   function formAgenda(p) {
@@ -208,7 +251,7 @@
       const resp = n(['respondeu', 'agendou']);
       const ag = n(['agendou']);
       const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
-      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)} <span class="pr-pct">${t === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['na_lista'])}</td></tr>`;
+      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)} <span class="pr-pct">${t === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${n(['ja_abordada'])}</td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['na_lista'])}</td></tr>`;
     }).join('');
     const motivos = MOTIVOS.map(m => [m, perfis.filter(p => p.status === 'nao_qualificado' && (p.descarte_motivo || '').startsWith(m.split(' ')[0])).length]).filter(x => x[1]);
     return `
@@ -217,8 +260,8 @@
         <span class="auto-stats-note">números para o registro diário (PC)</span>
       </div>
       <table class="pr-res">
-        <thead><tr><th>Lista</th><th>Perfis</th><th>Não qualificados</th><th>Abordados</th><th>Responderam</th><th>Agendaram</th><th>Faltam</th></tr></thead>
-        <tbody>${linhas || '<tr><td colspan="7">Sem listas ainda.</td></tr>'}</tbody>
+        <thead><tr><th>Lista</th><th>Perfis</th><th>Não qualificados</th><th>Já abordadas</th><th>Abordados</th><th>Responderam</th><th>Agendaram</th><th>Faltam</th></tr></thead>
+        <tbody>${linhas || '<tr><td colspan="8">Sem listas ainda.</td></tr>'}</tbody>
       </table>
       ${motivos.length ? `<div class="auto-lbl" style="margin-top:20px">Por que não qualificaram</div>
         <div class="auto-stats">${motivos.map(([m, c]) => `<span><b>${c}</b> ${esc(m)}</span>`).join('')}</div>` : ''}`;
@@ -243,7 +286,7 @@
         <button class="fu-tab ${aba === 'boas' ? 'on' : ''}" onclick="prAba('boas')">Boas-vindas${badge(nBoas)}</button>
         <button class="fu-tab ${aba === 'enviar' ? 'on' : ''}" onclick="prAba('enviar')">Prospecção${badge(nEnviar)}</button>
         <button class="fu-tab ${aba === 'followups' ? 'on' : ''}" onclick="prAba('followups')">Follow-ups${badge(nFu)}</button>
-        <button class="fu-tab ${aba === 'conversa' ? 'on' : ''}" onclick="prAba('conversa')">Abordadas${badge(nResp)}</button>
+        <button class="fu-tab ${aba === 'conversa' ? 'on' : ''}" onclick="prAba('conversa')">Conversas${badge(nResp)}</button>
         <button class="fu-tab ${aba === 'resultados' ? 'on' : ''}" onclick="prAba('resultados')">Resultados</button>
       </div>
       <div class="fu-body">${corpo}</div>`;
@@ -293,8 +336,21 @@
   window.prFuEnviado = async (id, n) => {
     try { await salvar(id, n === 1 ? { fu1_enviado_em: new Date().toISOString() } : { fu2_enviado_em: new Date().toISOString() }); render(); } catch (e) { erro(e); }
   };
+  window.prJaAbordada = async id => {
+    try { await salvar(id, { status: 'ja_abordada', descarte_motivo: 'Já tinha sido abordada antes', feito_por: usuaria() }); render(); } catch (e) { erro(e); }
+  };
+  window.prContato = async (id, fu) => {
+    const agora = new Date().toISOString();
+    try { await salvar(id, fu ? { ultimo_contato_em: agora, fu_conversa_em: agora } : { ultimo_contato_em: agora }); render(); } catch (e) { erro(e); }
+  };
+  window.prCopiarTexto = async (btn, t) => {
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); }
+    const o = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => { btn.textContent = o; }, 1800);
+  };
   window.prStatus = async (id, status) => {
-    const extra = status === 'respondeu' ? { respondeu_em: new Date().toISOString() } : status === 'agendou' ? { agendou_em: new Date().toISOString() } : {};
+    const agora0 = new Date().toISOString();
+    const extra = status === 'respondeu' ? { respondeu_em: agora0, ultimo_contato_em: agora0 } : status === 'agendou' ? { agendou_em: new Date().toISOString() } : {};
     try { await salvar(id, Object.assign({ status }, extra)); render(); } catch (e) { erro(e); }
   };
   window.prSalvarTexto = async id => {
