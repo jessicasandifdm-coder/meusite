@@ -9,6 +9,7 @@
 <script src="/automacoes.js"></script>
 <script src="/followups.js"></script>
 <script src="/prospeccao.js"></script>
+<script src="/funis.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -737,6 +738,35 @@ button{font-family:var(--font)}
 .auto-disp-com{color:var(--text2)}
 .auto-disp-data{font-size:11px;color:var(--text3)}
 @media (max-width:640px){.auto-row{grid-template-columns:1fr}.auto-grid{grid-template-columns:1fr}}
+
+/* Central → Funis */
+#centralFunis .fn-topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#centralFunis .fn-periodos{display:flex;gap:4px;flex-wrap:wrap}
+#centralFunis .fn-rot{font-size:12px;color:var(--text3)}
+#centralFunis .fn-vazio{font-size:13px;color:var(--text3);padding:12px 0}
+#centralFunis .fn-leituras{display:grid;gap:8px;margin-bottom:14px}
+#centralFunis .fn-leitura{font-size:13px;line-height:1.45;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg2,rgba(255,255,255,.03))}
+#centralFunis .fn-leitura.bom{border-color:var(--g3);background:rgba(116,198,157,.08)}
+#centralFunis .fn-leitura.atencao{border-color:var(--coral-dim,#a55);background:rgba(224,112,112,.07)}
+#centralFunis .fn-leitura.info{border-color:var(--purple-dim,#768);background:rgba(155,114,207,.07)}
+#centralFunis .fn-tab-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+#centralFunis .fn-tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+#centralFunis .fn-tab th{text-align:left;font-weight:600;padding:10px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap}
+#centralFunis .fn-tab td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top;color:var(--text2)}
+#centralFunis .fn-tab td:first-child{color:var(--text3);white-space:nowrap}
+#centralFunis .fn-tab td b{color:var(--text);font-weight:600}
+#centralFunis .fn-tab td small{display:block;font-size:11px;color:var(--text3);margin-top:2px}
+#centralFunis .fn-tab tr:last-child td{border-bottom:none}
+#centralFunis .fn-neg{margin-top:14px}
+#centralFunis .fn-neg summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text);padding:6px 0}
+#centralFunis .fn-neg-lista{display:grid;gap:6px;margin-top:8px}
+#centralFunis .fn-neg-item{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;text-align:left;font-size:12px;color:var(--text3);background:transparent;border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:pointer}
+#centralFunis .fn-neg-item.parada{border-color:var(--coral-dim,#a55)}
+#centralFunis .fn-neg-item.parada .fn-neg-sc{color:var(--coral)}
+#centralFunis .fn-neg-nome{color:var(--text);font-weight:600;font-size:13px;min-width:160px}
+#centralFunis .fn-sub{font-size:13px;font-weight:600;color:var(--text);margin:14px 0 6px}
+#centralFunis .fn-ganho{font-size:12.5px;color:var(--text2);padding:4px 0}
+#centralFunis .fn-nota{font-size:11px;color:var(--text3);margin-top:12px}
 </style>
 </head>
 <body>
@@ -825,6 +855,10 @@ button{font-family:var(--font)}
 
   <!-- Alertas -->
   <div id="centralAlertas" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px"></div>
+
+  <!-- Funis: do primeiro contato à venda -->
+  <div class="sh" style="margin-bottom:12px"><span class="sh-label">Funis: do primeiro contato à venda</span><div class="sh-line"></div></div>
+  <div id="centralFunis" style="margin-bottom:24px"></div>
 
   <!-- Gráficos -->
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
@@ -2967,6 +3001,8 @@ async function apiGet(params){
       const leg = legMap[date] || {};
       const crm = crmMap[date]  || null;
       const d = {...leg, _date:date};
+      // A partir de 15/08/2026 agendamentos e reuniões vêm só do CRM (antes eram somados duas vezes)
+      if(date >= '2026-08-15') Object.keys(d).forEach(k=>{ if(/_(agend|reunioes)$/.test(k)) d[k]=0; });
       if(crm){
         // crm_abordagens ganha nos campos de ATIVIDADE (evita dupla contagem)
         d.pc_abord = crm.pc       || 0;
@@ -3096,7 +3132,7 @@ async function crmBuscarDadosMes(ano, mes){
       fetch(SUPA_URL+'/rest/v1/crm_abordagens?data_reg=gte.'+inicio+'&data_reg=lte.'+fim, {headers:H}),
       fetch(SUPA_URL+'/rest/v1/crm_oportunidades?data_agendamento=gte.'+iISO+'&data_agendamento=lte.'+fISO+'&select=id,reagendamento_count', {headers:H}),
       fetch(SUPA_URL+'/rest/v1/crm_oportunidades?data_no_show=gte.'+iISO+'&data_no_show=lte.'+fISO+'&select=id', {headers:H}),
-      fetch(SUPA_URL+'/rest/v1/crm_oportunidades?data_realizada=gte.'+iISO+'&data_realizada=lte.'+fISO+'&status=neq.perdido&select=id', {headers:H}),
+      fetch(SUPA_URL+'/rest/v1/crm_oportunidades?data_realizada=gte.'+iISO+'&data_realizada=lte.'+fISO+'&select=id', {headers:H}),
       fetch(SUPA_URL+'/rest/v1/crm_oportunidades?data_ganho=gte.'+iISO+'&data_ganho=lte.'+fISO+'&select=id,valor_venda,data_entrada,funil,pipeline', {headers:H}),
       fetch(SUPA_URL+'/rest/v1/crm_oportunidades?pipeline=eq.bv&data_entrada=gte.'+inicio+'&data_entrada=lte.'+fim+'&select=id,bv_qualificacao', {headers:H}),
       fetch(SUPA_URL+'/rest/v1/vendas?data_venda=gte.'+inicio+'&data_venda=lte.'+fim+'&status=neq.cancelada&select=id,valor', {headers:H}),
@@ -4244,6 +4280,7 @@ async function renderCentral(){
   }
   const sub = document.getElementById('centralSubtitle');
   if(sub) sub.textContent = 'Painel de comando — '+MONTHS_PT[centralMonth]+'/'+centralYear;
+  if(window.renderFunisCentral) renderFunisCentral();
 
   // ── Carregar dados ──
   let allDays = [];
@@ -5816,7 +5853,8 @@ async function crmSalvar(){
       ? (mudancas.length>0 ? mudancas.join(' · ') : 'Ficha atualizada')
       : 'Oportunidade criada · '+(CRM_FUNIL_LABELS[dadosOp.funil]||dadosOp.funil);
 
-    await fetch(SUPA_URL+'/rest/v1/crm_eventos',{
+    // Só registra no histórico quando algo mudou de verdade (evita "Ficha atualizada" repetido)
+    if(!_crmEditId || mudancas.length>0) await fetch(SUPA_URL+'/rest/v1/crm_eventos',{
       method:'POST',
       headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify({id:crmGid('ev'),oportunidade_id:opId,pessoa_id:pessoaId,
@@ -7222,9 +7260,21 @@ function crmRenderAcaoHoje(op){
   if(feitaBtn) feitaBtn.onclick = crmMarcarFeitoHoje;
 }
 
-function crmMarcarFeitoHoje(){
+async function crmMarcarFeitoHoje(){
   const btn=document.getElementById('crm_exec_feita');
   if(btn){ btn.textContent='✓ Feita!'; btn.disabled=true; }
+  // Registra o contato feito (conta na jornada: quantos contatos até comprar ou desistir)
+  try{
+    const op=_crmOps.find(o=>o.id===_crmEditId);
+    if(op){
+      const tipo=document.getElementById('crm_prox_tipo')?.value||'';
+      const acao=document.getElementById('crm_prox')?.value||op.proxima_acao||'Follow-up';
+      await fetch(SUPA_URL+'/rest/v1/crm_eventos',{method:'POST',
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        body:JSON.stringify({id:crmGid('ev'),oportunidade_id:op.id,pessoa_id:op.pessoa_id,tipo:'contato',
+          descricao:'Contato feito: '+acao+(tipo?' ('+tipo+')':''),responsavel:op.responsavel||''})});
+    }
+  }catch(e){console.warn('contato',e);}
   // Limpa a próxima ação (senão ela continua pendente e atrasada)
   ['crm_prox','crm_prox_dt','crm_prox_msg'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   const tp=document.getElementById('crm_prox_tipo'); if(tp) tp.value='';
@@ -7301,9 +7351,21 @@ function crmRenderAcaoHoje(op){
   if(feitaBtn) feitaBtn.onclick=crmMarcarFeitoHoje;
 }
 
-function crmMarcarFeitoHoje(){
+async function crmMarcarFeitoHoje(){
   const btn=document.getElementById('crm_exec_feita');
   if(btn){ btn.textContent='✓ Feita!'; btn.disabled=true; }
+  // Registra o contato feito (conta na jornada: quantos contatos até comprar ou desistir)
+  try{
+    const op=_crmOps.find(o=>o.id===_crmEditId);
+    if(op){
+      const tipo=document.getElementById('crm_prox_tipo')?.value||'';
+      const acao=document.getElementById('crm_prox')?.value||op.proxima_acao||'Follow-up';
+      await fetch(SUPA_URL+'/rest/v1/crm_eventos',{method:'POST',
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        body:JSON.stringify({id:crmGid('ev'),oportunidade_id:op.id,pessoa_id:op.pessoa_id,tipo:'contato',
+          descricao:'Contato feito: '+acao+(tipo?' ('+tipo+')':''),responsavel:op.responsavel||''})});
+    }
+  }catch(e){console.warn('contato',e);}
   // Limpa a próxima ação (senão ela continua pendente e atrasada)
   ['crm_prox','crm_prox_dt','crm_prox_msg'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   const tp=document.getElementById('crm_prox_tipo'); if(tp) tp.value='';
