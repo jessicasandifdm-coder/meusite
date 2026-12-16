@@ -471,7 +471,8 @@ button{font-family:var(--font)}
 .crm-card-tag.pc{color:var(--teal);border-color:rgba(77,184,200,.25)}
 .crm-card-tag.isca{color:var(--amber);border-color:rgba(233,168,76,.25)}
 .crm-card-tag.reativacao{color:var(--purple);border-color:rgba(155,114,207,.25)}
-.crm-card-tag.novo_seguidor{color:var(--g4);border-color:rgba(64,145,108,.25)}
+.crm-card-tag.novo_seguidor,.crm-card-tag.bv{color:var(--g4);border-color:rgba(64,145,108,.25)}
+.crm-card-tag.bv_lista{color:var(--g4);border-color:rgba(64,145,108,.25);border-style:dashed}
 .crm-card-reuniao{font-size:10px;color:var(--g4);margin-top:4px;font-family:var(--mono)}
 .crm-card-acao{font-size:10px;color:var(--amber);margin-top:2px}
 .crm-card-noshow{font-size:10px;color:var(--coral);margin-top:2px}
@@ -767,6 +768,14 @@ button{font-family:var(--font)}
 #centralFunis .fn-sub{font-size:13px;font-weight:600;color:var(--text);margin:14px 0 6px}
 #centralFunis .fn-ganho{font-size:12.5px;color:var(--text2);padding:4px 0}
 #centralFunis .fn-nota{font-size:11px;color:var(--text3);margin-top:12px}
+
+/* Registros incompletos */
+.fn-pend{margin:0 0 14px;border:1px solid var(--amber-dim,rgba(233,168,76,.35));border-radius:10px;padding:8px 12px;background:rgba(233,168,76,.05)}
+#crmPendBanner .fn-pend{margin:0 0 12px}
+.fn-pend summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--amber)}
+.fn-pend-lista{display:grid;gap:6px;margin-top:8px;max-height:320px;overflow:auto}
+.fn-pend-item{display:flex;flex-direction:column;gap:2px;text-align:left;background:transparent;border:1px solid var(--border);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;color:var(--text3)}
+.fn-pend-item b{color:var(--text);font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
@@ -1088,6 +1097,7 @@ button{font-family:var(--font)}
     </div>
   </div>
   <div id="crmFuBanner"></div>
+  <div id="crmPendBanner"></div>
 
   <!-- Pipeline tabs -->
   <div class="crm-pipeline-tabs">
@@ -1113,14 +1123,15 @@ button{font-family:var(--font)}
       <button class="btn-nav" style="padding:5px 8px;font-size:12px" onclick="crmAbordHoje()">Hoje</button>
     </div>
     <div class="crm-abord-field"><div class="crm-abord-field-label" style="color:var(--g4)">Abord.</div><input class="crm-abord-input" type="number" id="abord_total" min="0" placeholder="0" readonly style="background:var(--surface3);color:var(--g4);cursor:default;font-weight:600"></div>
-    <div class="crm-abord-field"><div class="crm-abord-field-label">PC</div><input class="crm-abord-input" type="number" id="abord_pc" min="0" placeholder="0" oninput="crmCalcTotalAbord()"></div>
-    <div class="crm-abord-field"><div class="crm-abord-field-label">Isca</div><input class="crm-abord-input" type="number" id="abord_isca" min="0" placeholder="0" oninput="crmCalcTotalAbord()"></div>
+    <div class="crm-abord-field" title="Vem sozinho da aba Prospecção"><div class="crm-abord-field-label" id="abord_pc_lbl">PC</div><input class="crm-abord-input" type="number" id="abord_pc" min="0" placeholder="0" oninput="crmCalcTotalAbord()"></div>
+    <div class="crm-abord-field" style="display:none"><div class="crm-abord-field-label">Isca</div><input class="crm-abord-input" type="number" id="abord_isca" min="0" placeholder="0" oninput="crmCalcTotalAbord()"></div>
     <div class="crm-abord-field"><div class="crm-abord-field-label">Reat.</div><input class="crm-abord-input" type="number" id="abord_reat" min="0" placeholder="0" oninput="crmCalcTotalAbord()"></div>
     <div class="crm-abord-field" style="border-left:1px solid var(--border2);margin-left:4px;padding-left:8px"><div class="crm-abord-field-label" style="color:var(--teal)">FU Total</div><input class="crm-abord-input" type="number" id="abord_fu_total" min="0" placeholder="0" readonly style="background:var(--surface3);color:var(--teal);cursor:default;font-weight:600"></div>
-    <div class="crm-abord-field"><div class="crm-abord-field-label" style="color:var(--teal)">PC fu</div><input class="crm-abord-input" type="number" id="abord_pc_fu" min="0" placeholder="0" oninput="crmCalcTotalAbord()" style="border-color:rgba(77,184,200,.25)"></div>
+    <div class="crm-abord-field" title="Vem sozinho da aba Prospecção"><div class="crm-abord-field-label" style="color:var(--teal)" id="abord_pc_fu_lbl">PC fu</div><input class="crm-abord-input" type="number" id="abord_pc_fu" min="0" placeholder="0" oninput="crmCalcTotalAbord()" style="border-color:rgba(77,184,200,.25)"></div>
     <div class="crm-abord-field"><div class="crm-abord-field-label" style="color:var(--teal)">Reat fu</div><input class="crm-abord-input" type="number" id="abord_reat_fu" min="0" placeholder="0" oninput="crmCalcTotalAbord()" style="border-color:rgba(77,184,200,.25)"></div>
-    <div class="crm-abord-field"><div class="crm-abord-field-label" style="color:var(--teal)">Isca fu</div><input class="crm-abord-input" type="number" id="abord_isca_fu" min="0" placeholder="0" oninput="crmCalcTotalAbord()" style="border-color:rgba(77,184,200,.25)"></div>
+    <div class="crm-abord-field" style="display:none"><div class="crm-abord-field-label" style="color:var(--teal)">Isca fu</div><input class="crm-abord-input" type="number" id="abord_isca_fu" min="0" placeholder="0" oninput="crmCalcTotalAbord()" style="border-color:rgba(77,184,200,.25)"></div>
     <input type="hidden" id="abord_outros" value="0">
+    <div class="crm-abord-field" id="abord_bv_wrap" title="Boas-vindas enviadas pela aba Prospecção"><div class="crm-abord-field-label" style="color:var(--g4)">BV lista</div><input class="crm-abord-input" type="number" id="abord_bv_lista" readonly placeholder="0" style="background:var(--surface3);cursor:default"></div>
     <button class="crm-abord-save-btn" onclick="crmSalvarAbordagens()">Salvar</button>
     <span class="crm-abord-stats" id="crmAbordStats"></span>
   </div>
@@ -4846,7 +4857,7 @@ const CRM_STATUS_PIPELINE_RULES = {
 
 const CRM_FUNIL_LABELS = {
   pc:'PC / Outbound', isca:'Isca', reativacao:'Reativação',
-  bv:'BV (Novo Seguidor)', novo_seguidor:'Novo Seguidor', campanha:'Campanha',
+  bv:'BV formulário', bv_lista:'BV lista (novo seguidor)', novo_seguidor:'Novo Seguidor', campanha:'Campanha',
   aplicacao:'Aplicação Lapidar', quiz:'Quiz', outro:'Outro',
 };
 const CRM_ORIGEM_LABELS = {
@@ -4876,6 +4887,7 @@ function crmFmtDtHr(dt){if(!dt)return'—';const d=new Date(dt);return d.toLocal
 async function renderCRM(){
   await crmCarregar();
   if(window.fuBannerCRM) fuBannerCRM();
+  if(window.renderPendenciasCRM) renderPendenciasCRM();
   await crmMigrarPerdidosParaNutricao(); // migra perdidos de meses anteriores para Nutrição
   crmSetPipeline('reunioes', document.querySelector('.crm-pipe-tab'));
   await crmCarregarAbordHoje();
@@ -6057,6 +6069,7 @@ async function crmCarregarAbordHoje(){
   await crmCarregarAbordDia();
 }
 
+const ABORD_AUTO_DESDE = '2026-12-17';
 async function crmCarregarAbordDia(){
   const dateEl = document.getElementById('abordDate');
   const dia = dateEl?.value || today();
@@ -6078,16 +6091,23 @@ async function crmCarregarAbordDia(){
     // Zerar campos antes de preencher
     Object.values(mapEl).forEach(elId => {
       const el = document.getElementById(elId);
-      if(el && !el.readOnly) el.value = '';
+      if(el && (!el.readOnly || elId==='abord_pc' || elId==='abord_pc_fu')) el.value = '';
     });
     if(rows.length){
       const d = rows[0];
       Object.entries(mapEl).forEach(([field, elId]) => {
         const el = document.getElementById(elId);
         const val = field==='pc_fu'?d.pc_fu:field==='reat_fu'?d.reat_fu:field==='isca_fu'?d.isca_fu:d[map[field]];
-        if(el && !el.readOnly) el.value = val || '';
+        if(el && (!el.readOnly || elId==='abord_pc' || elId==='abord_pc_fu')) el.value = val || '';
       });
     }
+    const auto = dia >= ABORD_AUTO_DESDE;
+    ['abord_pc','abord_pc_fu'].forEach(id=>{ const el=document.getElementById(id); if(!el) return;
+      el.readOnly = auto; el.style.background = auto ? 'var(--surface3)' : ''; el.style.cursor = auto ? 'default' : ''; });
+    const lp=document.getElementById('abord_pc_lbl'); if(lp) lp.textContent = auto ? 'PC (auto)' : 'PC';
+    const lf=document.getElementById('abord_pc_fu_lbl'); if(lf) lf.textContent = auto ? 'PC fu (auto)' : 'PC fu';
+    const bv=document.getElementById('abord_bv_lista'); if(bv) bv.value = rows.length ? (rows[0].bv_lista||'') : '';
+    const bw=document.getElementById('abord_bv_wrap'); if(bw) bw.style.display = auto ? '' : 'none';
     crmCalcTotalAbord();
     crmAtualizarAbordStats(dia);
   }catch(e){ console.error('Erro ao carregar abordagens:', e); }
@@ -6139,7 +6159,8 @@ async function crmSalvarAbordagens(){
   const totalFu  = pcFu + reatFu + iscaFu;
   const total = pc + isca + reat; // total = só abordagens novas
 
-  const dados = {
+  // A partir de 17/12/2026 PC e follow-up de PC vêm da Prospecção: só a reativação é digitada
+  const dados = dia >= ABORD_AUTO_DESDE ? { data_reg: dia, reativacao: reat, reat_fu: reatFu } : {
     data_reg:    dia,
     total,       // abordagens novas
     pc,
@@ -6171,6 +6192,7 @@ async function crmSalvarAbordagens(){
     }
     crmAtualizarAbordStats(dia);
     showSaved();
+    if(dia >= ABORD_AUTO_DESDE) crmCarregarAbordDia();
   }catch(e){
     console.error('Erro ao salvar abordagens:', e.message);
     showError('Erro ao salvar abordagens: '+e.message);

@@ -1,6 +1,6 @@
 // Central → Funis: do primeiro contato à venda (lê relatorio_funis no Supabase)
 (function(){
-  const NOMES = { pc:'PC (prospecção)', bv:'BV (novos seguidores)', reativacao:'Reativação', aplicacao:'Aplicação Lapidar', isca:'Isca', outro:'Outro / sem funil' };
+  const NOMES = { pc:'PC (prospecção)', bv_lista:'BV lista (novos seguidores)', bv:'BV formulário', reativacao:'Reativação', aplicacao:'Aplicação Lapidar', isca:'Isca', outro:'Outro / sem funil' };
   let periodo = 'mes';
   let dados = null;
 
@@ -118,11 +118,35 @@
     try { dados = await carregar(); }
     catch (e) { el.querySelector('.fn-vazio').textContent = 'Não consegui carregar os funis agora.'; return; }
     const ls = leituras(dados);
-    el.innerHTML = el.querySelector('.fn-topo').outerHTML +
+    let pend = [];
+    try { pend = await carregarPendencias(); } catch (e) {}
+    el.innerHTML = el.querySelector('.fn-topo').outerHTML + htmlPendencias(pend, false) +
       (ls.length ? `<div class="fn-leituras">${ls.map(([t, txt]) => `<div class="fn-leitura ${t}">${txt}</div>`).join('')}</div>` : '') +
       tabela(dados) + negociacoes(dados) + ganhos(dados) +
       `<div class="fn-nota">Contatos e remarcações passaram a ser registrados um a um em 16/12/2026. Antes disso só existem as contagens diárias, então "contatos até comprar" ganha precisão daqui para frente.</div>`;
   }
+
+  // ── Registros incompletos (o que falta registrar no CRM) ──
+  async function carregarPendencias(){
+    const r = await fetch(SUPA_URL + '/rest/v1/rpc/crm_pendencias', {
+      method: 'POST', headers: { apikey: SUPA_KEY, Authorization: 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json' }, body: '{}'
+    });
+    if (!r.ok) return [];
+    const lista = await r.json();
+    const porPessoa = {};
+    lista.forEach(x => { (porPessoa[x.id] = porPessoa[x.id] || { id: x.id, nome: x.nome, motivos: [] }).motivos.push(x.motivo); });
+    return Object.values(porPessoa);
+  }
+  function abrir(id){ return `showTabByName('crm');setTimeout(()=>crmAbrirFicha('${id}'),400)`; }
+  function htmlPendencias(ps, compacto){
+    if (!ps.length) return '';
+    return `<details class="fn-pend"${compacto ? '' : ' open'}><summary>${ps.length} ${ps.length === 1 ? 'registro incompleto' : 'registros incompletos'} no CRM</summary>
+      <div class="fn-pend-lista">${ps.map(x => `<button class="fn-pend-item" onclick="${compacto ? `crmAbrirFicha('${x.id}')` : abrir(x.id)}"><b>${esc(x.nome)}</b><span>${x.motivos.map(esc).join(' · ')}</span></button>`).join('')}</div></details>`;
+  }
+  window.renderPendenciasCRM = async function(){
+    const el = document.getElementById('crmPendBanner'); if (!el) return;
+    try { el.innerHTML = htmlPendencias(await carregarPendencias(), true); } catch (e) { el.innerHTML = ''; }
+  };
 
   window.fnPeriodo = k => { periodo = k; render(); };
   window.renderFunisCentral = render;

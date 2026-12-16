@@ -236,7 +236,7 @@
     }
     const opId = gid('op');
     await api('crm_oportunidades', { method: 'POST', body: JSON.stringify({
-      id: opId, pessoa_id: pessoaId, pipeline: 'reunioes', funil: p.tipo === 'boas_vindas' ? 'bv' : 'pc', origem: 'instagram', status: 'agendado',
+      id: opId, pessoa_id: pessoaId, pipeline: 'reunioes', funil: p.tipo === 'boas_vindas' ? 'bv_lista' : 'pc', origem: 'instagram', status: 'agendado',
       responsavel: 'Amanda', reuniao_data: dataReuniao ? new Date(dataReuniao).toISOString() : null,
       data_agendamento: agora, data_entrada: diaLocal(p.abordado_em) || hojeLocal(), reuniao_obs: historico(p),
     }) });
@@ -269,7 +269,7 @@
     return `
       <div class="auto-stats" style="margin-bottom:18px">
         <span><b>${absHoje}</b> abordagens hoje</span><span><b>${fuHoje}</b> follow-ups hoje</span>
-        <span class="auto-stats-note">números para o registro diário (PC)</span>
+        <span class="auto-stats-note">já entram sozinhos no registro do dia, não precisa digitar</span>
       </div>
       <table class="pr-res">
         <thead><tr><th>Lista</th><th>Perfis</th><th>Não qualificados</th><th>Já abordadas</th><th>Abordados</th><th>Responderam</th><th>Agendaram</th><th>Faltam</th></tr></thead>
