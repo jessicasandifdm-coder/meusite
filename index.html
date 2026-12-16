@@ -8,6 +8,7 @@
 <script src="/js-auth.js"></script>
 <script src="/automacoes.js"></script>
 <script src="/followups.js"></script>
+<script src="/prospeccao.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -636,14 +637,14 @@ button{font-family:var(--font)}
 
 
 /* ── FOLLOW-UPS (WhatsApp pós-reunião) ── */
-#tab-followups .btn-sec{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
-#tab-followups .btn-sec:hover{border-color:var(--g3)}
-#tab-followups .btn-pri{background:var(--g2);border:1px solid var(--g3);border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-size:13px;font-weight:500;padding:8px 16px;cursor:pointer}
-#tab-followups .btn-pri:hover{background:var(--g3)}
-#tab-followups .section-title{font-family:var(--display);font-size:20px;font-weight:600;color:var(--text)}
-#tab-followups .auto-in{box-sizing:border-box}
-#tab-followups select.auto-in{appearance:auto}
-#tab-followups a{color:var(--g4)}
+#tab-followups .btn-sec,#tab-prospeccao .btn-sec{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+#tab-followups .btn-sec:hover,#tab-prospeccao .btn-sec:hover{border-color:var(--g3)}
+#tab-followups .btn-pri,#tab-prospeccao .btn-pri{background:var(--g2);border:1px solid var(--g3);border-radius:var(--radius-sm);color:#fff;font-family:var(--font);font-size:13px;font-weight:500;padding:8px 16px;cursor:pointer}
+#tab-followups .btn-pri:hover,#tab-prospeccao .btn-pri:hover{background:var(--g3)}
+#tab-followups .section-title,#tab-prospeccao .section-title{font-family:var(--display);font-size:20px;font-weight:600;color:var(--text)}
+#tab-followups .auto-in,#tab-prospeccao .auto-in{box-sizing:border-box}
+#tab-followups select.auto-in,#tab-prospeccao select.auto-in{appearance:auto}
+#tab-followups a,#tab-prospeccao a{color:var(--g4)}
 .fu-tabs{display:flex;gap:6px;margin:16px 0 18px;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .fu-tab{background:none;border:none;border-bottom:2px solid transparent;color:var(--text2);font-family:var(--font);font-size:14px;padding:8px 12px;cursor:pointer;margin-bottom:-1px}
 .fu-tab.on{color:var(--text);border-bottom-color:var(--g3)}
@@ -659,6 +660,20 @@ button{font-family:var(--font)}
 .fu-ta{min-height:200px}
 .fu-resumo{font-size:13px;color:var(--text2);line-height:1.5}
 .fu-resumo b{color:var(--text)}
+.pr-motivos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pr-tabela{display:flex;flex-direction:column;gap:8px}
+.pr-linha{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;flex-wrap:wrap}
+.pr-quem{flex:1;min-width:180px;display:flex;flex-direction:column;font-size:14px}
+.pr-quem span{font-size:12px;color:var(--text2)}
+.pr-sit{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--surface2);color:var(--text2)}
+.pr-respondeu{background:rgba(233,168,76,.15);color:var(--amber)}
+.pr-agendou{background:rgba(45,106,79,.3);color:var(--g4)}
+.pr-acoes{display:flex;gap:6px}
+.pr-res{width:100%;border-collapse:collapse;font-size:13px}
+.pr-res th{text-align:left;color:var(--text2);font-weight:500;padding:8px;border-bottom:1px solid var(--border)}
+.pr-res td{padding:8px;border-bottom:1px solid var(--border);color:var(--text)}
+.pr-pct{color:var(--text3);font-size:11px}
+
 
 /* ── AUTOMAÇÕES (comentário → DM) ── */
 #tab-automacoes .btn-sec{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-family:var(--font);font-size:13px;padding:8px 14px;cursor:pointer}
@@ -743,6 +758,7 @@ button{font-family:var(--font)}
     <button class="nav-btn" onclick="showTab('materiais')">Materiais</button>
     <button class="nav-btn" onclick="showTab('automacoes')">Automações</button>
     <button class="nav-btn" onclick="showTab('followups')">Follow-ups</button>
+    <button class="nav-btn" onclick="showTab('prospeccao')">Prospecção</button>
     <button class="nav-btn" onclick="showTab('visao')">Visão Geral</button>
   <button class="nav-btn" onclick="showTab('escritorio')">🏢 Escritório</button>
   </nav>
@@ -1693,6 +1709,9 @@ button{font-family:var(--font)}
 <!-- FOLLOW-UPS (cadência pós-reunião no WhatsApp) — lógica em /followups.js -->
 <!-- ═══════════════════════════════════════════════ -->
 <div class="tab-content" id="tab-followups"><div id="fuRoot"></div></div>
+
+<!-- PROSPECÇÃO (lista do Muse + script PC 2027) — lógica em /prospeccao.js -->
+<div class="tab-content" id="tab-prospeccao"><div id="prRoot"></div></div>
 
 <!-- ═══════════════════════════════════════════════ -->
 <!-- GUIA DE USO -->
@@ -2734,6 +2753,7 @@ function showTab(id){
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
   if(id==='followups'){renderFollowups();}
+  if(id==='prospeccao'){renderProspeccao();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
   if(id==='escritorio'){ escCarregarModulo(); }
@@ -2752,6 +2772,7 @@ function showTabByName(id){
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
   if(id==='followups'){renderFollowups();}
+  if(id==='prospeccao'){renderProspeccao();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
   if(id==='escritorio'){ escCarregarModulo(); }
