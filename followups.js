@@ -198,6 +198,57 @@
     setTimeout(() => el.remove(), 6000);
   }
 
+  // ── Dentro do card do CRM: a cadência dessa lojista, para copiar e marcar ali mesmo
+  window.fuRenderNoCRM = async function (opId) {
+    const box = document.getElementById('crmFollowupBox');
+    if (!box) return;
+    try {
+      const cs = await api('followup_contatos?select=*&oportunidade_id=eq.' + encodeURIComponent(opId));
+      if (!cs || !cs.length) { box.innerHTML = ''; return; }
+      const ids = cs.map(c => c.id);
+      const ms = await api('followup_mensagens?select=*&contato_id=in.(' + ids.join(',') + ')&order=data_envio.asc,ordem.asc');
+      cs.forEach(c => { if (!contatos.find(x => x.id === c.id)) contatos.push(c); });
+      ms.forEach(m => { const i = msgs.findIndex(x => x.id === m.id); if (i >= 0) msgs[i] = m; else msgs.push(m); });
+      desenharNoCRM(opId);
+    } catch (e) { box.innerHTML = ''; }
+  };
+
+  function desenharNoCRM(opId) {
+    const box = document.getElementById('crmFollowupBox');
+    if (!box) return;
+    const cs = contatos.filter(c => c.oportunidade_id === opId);
+    const h = hojeISO();
+    const rot = { em_andamento: 'em andamento', fechou: 'encerrado: fechou', perdeu: 'encerrado: não fechou', pausado: 'pausado' };
+    box.innerHTML = cs.map(c => {
+      const ms = msgs.filter(m => m.contato_id === c.id);
+      return `
+      <div class="crm-sec fu-crm">
+        <div class="crm-sec-title">Follow-up WhatsApp · ${ms.filter(m => m.enviado).length}/${ms.length} enviadas · ${rot[c.status] || c.status}</div>
+        ${ms.map(m => `
+          <div class="fu-crm-msg ${m.enviado ? 'fu-enviada' : ''}">
+            <div class="fu-crm-top">
+              <span><b>${diaSemana(m.data_envio)} ${fmt(m.data_envio)}</b> · ${esc(m.objetivo || '')}${!m.enviado && m.data_envio <= h && c.status === 'em_andamento' ? ' <span class="fu-atraso">enviar hoje</span>' : ''}</span>
+              <span class="fu-crm-btns">
+                <button type="button" class="crm-nota-btn" onclick="fuCopiar('${m.id}', this)">Copiar</button>
+                <button type="button" class="crm-nota-btn" onclick="fuMarcarCRM('${m.id}', ${!m.enviado}, '${opId}')">${m.enviado ? 'Desmarcar' : 'Enviada'}</button>
+              </span>
+            </div>
+            <details><summary>ver mensagem</summary><div class="fu-texto">${esc(m.texto)}</div></details>
+          </div>`).join('')}
+        <div class="auto-hint" style="margin-top:6px">Para editar um texto, use a aba Follow-ups. Marcando a oportunidade como Ganho ou Perdido, a cadência para sozinha.</div>
+      </div>`;
+    }).join('');
+  }
+
+  window.fuMarcarCRM = async function (id, enviado, opId) {
+    const body = enviado ? { enviado: true, enviado_em: new Date().toISOString(), enviado_por: usuaria() } : { enviado: false, enviado_em: null, enviado_por: null };
+    try {
+      await api('followup_mensagens?id=eq.' + id, { method: 'PATCH', body: JSON.stringify(body) });
+      Object.assign(msgs.find(x => x.id === id), body);
+      desenharNoCRM(opId);
+    } catch (e) { alert('Não consegui salvar: ' + e.message); }
+  };
+
   window.renderFollowups = async function () {
     root().innerHTML = '<p class="auto-vazio">Carregando follow-ups...</p>';
     try { await carregar(); render(); }

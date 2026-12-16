@@ -660,6 +660,12 @@ button{font-family:var(--font)}
 .fu-ta{min-height:200px}
 .fu-resumo{font-size:13px;color:var(--text2);line-height:1.5}
 .fu-resumo b{color:var(--text)}
+.fu-crm-msg{border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:6px;background:var(--surface2)}
+.fu-crm-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--text2);flex-wrap:wrap}
+.fu-crm-top b{color:var(--text)}
+.fu-crm-btns{display:flex;gap:6px}
+.fu-crm-msg details summary{font-size:11px;color:var(--g4);cursor:pointer;margin-top:4px}
+.fu-crm-msg .fu-texto{margin-top:6px;font-size:13px}
 .pr-motivos{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pr-tabela{display:flex;flex-direction:column;gap:8px}
 .pr-linha{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;flex-wrap:wrap}
@@ -5343,6 +5349,7 @@ async function crmAbrirFicha(opId){
   document.getElementById('crmBtnExcluirLead').style.display = 'inline-block';
   document.getElementById('crmModalBody').innerHTML = crmFichaHtml(op, pessoa, eventos);
   document.getElementById('crmModalOverlay').classList.add('open');
+  if(window.fuRenderNoCRM) fuRenderNoCRM(opId);
   crmRenderAcaoHoje(op);
   // Renderizar botões Calendar e WA após DOM estar pronto
   setTimeout(()=>crmRenderReunBtns(opId), 0);
@@ -5568,6 +5575,8 @@ function crmFichaHtml(op, pessoa, eventos=[]){
       <textarea class="crm-ta" id="crm_transcricao" style="min-height:100px;font-size:11px;font-family:var(--mono)" placeholder="Cole aqui a transcrição gerada pelo Google Meet após a reunião...">${crmEsc(op.transcricao||'')}</textarea>
     </div>
   </div>
+
+  ${!isNovo?`<div id="crmFollowupBox"></div>`:''}
 
   ${!isNovo?`
   <div class="crm-sec">
