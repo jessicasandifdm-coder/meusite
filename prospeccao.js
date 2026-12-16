@@ -57,6 +57,7 @@
       <div>
         <div class="fu-nome">${perfilLink(p)} <span class="fu-etapa">${esc(p.nome || '')}</span></div>
         ${p.post_ref_resumo ? `<div class="fu-obj">O que o Muse viu: ${esc(p.post_ref_resumo)}</div>` : ''}
+        ${p.post_ref_link ? `<div class="fu-obj"><a href="${esc(p.post_ref_link)}" target="_blank" rel="noopener">Abrir o post citado na mensagem</a></div>` : ''}
       </div>
       ${ed ? `<textarea class="auto-in auto-ta fu-ta" id="prTa-${p.id}" rows="9">${esc(p.mensagem)}</textarea>`
            : `<div class="fu-texto">${esc(p.mensagem)}</div>`}
@@ -120,7 +121,7 @@
     ab.sort((a, b) => ordem[a.status] - ordem[b.status]);
     return `<div class="pr-tabela">${ab.map(p => `
       <div class="pr-linha">
-        <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')} · ${p.tipo === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></div>
+        <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')} · ${p.tipo === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}${p.post_ref_link ? ` · <a href="${esc(p.post_ref_link)}" target="_blank" rel="noopener">post citado</a>` : ''}</span></div>
         <div class="pr-sit pr-${p.status}">${rot[p.status]}</div>
         <div class="pr-acoes">
           ${p.status === 'abordado' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Respondeu</button>` : ''}
@@ -151,6 +152,7 @@
   function historico(p) {
     const linhas = [p.tipo === 'boas_vindas' ? 'Novo seguidor (boas-vindas do Muse de ' + fmt(p.lista) + ')' : 'Prospecção (lista do Muse de ' + fmt(p.lista) + ', script PC 2027)'];
     if (p.post_ref_resumo) linhas.push('O que chamou atenção no perfil: ' + p.post_ref_resumo);
+    if (p.post_ref_link) linhas.push('Post citado na abordagem: ' + p.post_ref_link);
     if (p.abordado_em) linhas.push('Abordada em ' + fmt(diaLocal(p.abordado_em)));
     if (p.fu1_enviado_em) linhas.push('Follow-up 24h em ' + fmt(diaLocal(p.fu1_enviado_em)));
     if (p.fu2_enviado_em) linhas.push('Follow-up 72h em ' + fmt(diaLocal(p.fu2_enviado_em)));
