@@ -124,11 +124,23 @@
       lista.map(cardEnviar).join('');
   }
 
+  function viewReserva() {
+    const res = perfis.filter(p => p.status === 'reserva');
+    if (!res.length) return '';
+    return `<details class="pr-reserva"><summary>Reserva (${res.length}) · perfis bons guardados para outro dia</summary>
+      <div class="auto-actions" style="margin:10px 0"><button class="btn-sec" onclick="prReservaTodos()">Trazer todos para a fila</button></div>
+      <div class="pr-tabela">${res.map(p => `
+        <div class="pr-linha">
+          <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')}</span><span>${esc(p.post_ref_resumo || '')}</span></div>
+          <div class="pr-acoes"><button class="btn-sec" onclick="prDaReserva('${p.id}')">Trazer para a fila</button></div>
+        </div>`).join('')}</div></details>`;
+  }
+
   function viewEnviar() {
     const lista = perfis.filter(p => p.tipo !== 'boas_vindas' && p.status === 'na_lista');
-    if (!lista.length) return '<p class="auto-vazio">Nenhum perfil novo na lista. Quando a Jéssica mandar a próxima lista do Muse, ela aparece aqui.</p>';
+    if (!lista.length) return '<p class="auto-vazio">Nenhum perfil novo na lista. Quando a Jéssica mandar a próxima lista do Muse, ela aparece aqui.</p>' + viewReserva();
     return `<p class="auto-hint" style="margin-bottom:14px">Abre o perfil antes de enviar. Se não for o nosso público, marca "Não qualificado". Espalha os envios pela tarde, não manda tudo em sequência.</p>` +
-      lista.map(cardEnviar).join('');
+      lista.map(cardEnviar).join('') + viewReserva();
   }
 
   function viewFollowups() {
@@ -335,6 +347,16 @@
   };
   window.prFuEnviado = async (id, n) => {
     try { await salvar(id, n === 1 ? { fu1_enviado_em: new Date().toISOString() } : { fu2_enviado_em: new Date().toISOString() }); render(); } catch (e) { erro(e); }
+  };
+  window.prDaReserva = async id => {
+    try { await salvar(id, { status: 'na_lista' }); render(); } catch (e) { erro(e); }
+  };
+  window.prReservaTodos = async () => {
+    try {
+      await api('prospeccao_perfis?status=eq.reserva', { method: 'PATCH', body: JSON.stringify({ status: 'na_lista' }) });
+      perfis.forEach(p => { if (p.status === 'reserva') p.status = 'na_lista'; });
+      render();
+    } catch (e) { erro(e); }
   };
   window.prJaAbordada = async id => {
     try { await salvar(id, { status: 'ja_abordada', descarte_motivo: 'Já tinha sido abordada antes', feito_por: usuaria() }); render(); } catch (e) { erro(e); }
