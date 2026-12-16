@@ -51,7 +51,7 @@ function notifAbrirPainel() {
   document.getElementById('esc-modal-title').textContent = '🔔 Notificações';
   const TIPO_ICON = {
     tarefa_atribuida:'✅', prazo_proximo:'⏰', tarefa_atrasada:'🔴',
-    reuniao_proxima:'📅', rotina_pendente:'🔄', compartilhamento:'🔗', caixa_entrada:'📥'
+    reuniao_proxima:'📅', rotina_pendente:'🔄', compartilhamento:'🔗', caixa_entrada:'📥', lead_novo:'🆕'
   };
   const naoLidas = _notifCache.filter(n=>!n.lida);
   const lidas    = _notifCache.filter(n=>n.lida);
@@ -130,6 +130,7 @@ function notifClicar(id, resourceType, resourceId) {
   notifMarcarLida(id);
   escFecharModal();
   if (!resourceType||!resourceId) return;
+  if(resourceType==='crm'){ if(typeof showPage==='function') try{showPage('crm');}catch(e){} return; }
   const MAP={tarefas:'tarefas',reunioes:'reunioes',rotinas:'rotinas',decisoes:'decisoes',planejamento:'planejamento'};
   const modulo=MAP[resourceType];
   if(modulo) escNavegar(modulo);

@@ -448,11 +448,13 @@ function normIg(ig){
   return 'https://instagram.com/' + ig.replace('@','').trim().toLowerCase();
 }
 
-function gerarId(p='x'){ return p+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); }
+const _ids={}; function gerarId(p='x'){ return _ids[p]||(_ids[p]=p+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)); }
 
 // ── Submit ──
 async function submitForm(){
+  if(window._bvSending) return;
   if(!validateStep(13)) return;
+  window._bvSending=true;
   collectTextFields(13);
 
   const btnSubmit = document.getElementById('btnSubmit');
@@ -486,14 +488,14 @@ async function submitForm(){
       // Atualizar dados da pessoa
       await fetch(SUPA_URL+'/rest/v1/crm_pessoas?id=eq.'+pessoaId,{
         method:'PATCH',
-        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
         body:JSON.stringify({nome:answers.nome,whatsapp:answers.whatsapp,instagram:igLink})
       });
     } else {
       pessoaId = gerarId('p');
-      await fetch(SUPA_URL+'/rest/v1/crm_pessoas',{
+      await fetch(SUPA_URL+'/rest/v1/crm_pessoas?on_conflict=id',{
         method:'POST',
-        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
         body:JSON.stringify({id:pessoaId,nome:answers.nome,whatsapp:answers.whatsapp,instagram:igLink,email:''})
       });
     }
@@ -522,17 +524,17 @@ async function submitForm(){
       bv_qualificacao: qualificacao,
     };
 
-    await fetch(SUPA_URL+'/rest/v1/crm_oportunidades',{
+    await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify(dadosOp)
     });
 
     // 3. Salvar respostas brutas na tabela formulários
     const formId = gerarId('form');
-    await fetch(SUPA_URL+'/rest/v1/crm_formularios',{
+    await fetch(SUPA_URL+'/rest/v1/crm_formularios?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify({
         id:formId, tipo:'bv', pessoa_id:pessoaId, oportunidade_id:opId,
         respostas:answers, qualificacao, score:0
@@ -540,9 +542,9 @@ async function submitForm(){
     });
 
     // 4. Registrar evento no histórico
-    await fetch(SUPA_URL+'/rest/v1/crm_eventos',{
+    await fetch(SUPA_URL+'/rest/v1/crm_eventos?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify({
         id:gerarId('ev'), oportunidade_id:opId, pessoa_id:pessoaId,
         tipo:'criacao',
@@ -559,7 +561,7 @@ async function submitForm(){
 
   }catch(e){
     console.error('Erro ao enviar formulário:', e);
-    if(btnSubmit){ btnSubmit.disabled=false; btnSubmit.textContent='Enviar análise ✓'; }
+    if(btnSubmit){ window._bvSending=false; btnSubmit.disabled=false; btnSubmit.textContent='Enviar análise ✓'; }
     alert('Ocorreu um erro ao enviar. Por favor, tente novamente.');
   }
 }

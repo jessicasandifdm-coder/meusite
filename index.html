@@ -5265,13 +5265,14 @@ async function crmDrop(e, novoStatus){
   }
 
   try{
-    await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?id=eq.'+opId,{
+    const rPatch = await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?id=eq.'+opId,{
       method:'PATCH',
       headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify({status:novoStatus, pipeline:novoPipeline, ...datesUpdate, ...pipelineOrigemUpdate,
         // Limpar próxima ação ao avançar de etapa (novo status requer nova ação)
         proxima_acao: '', tipo_proxima_acao: '', data_proxima_acao: null, proxima_acao_msg: ''})
     });
+    if(!rPatch.ok){ showError('Não foi possível mover o card (erro '+rPatch.status+'). Saia e entre de novo.'); await crmCarregar(); return; }
 
     // Evento no histórico
     const allLabels = {};
@@ -5869,14 +5870,17 @@ async function crmAddNota(){
 async function crmExcluir(){
   if(!_crmEditId||!confirm('Excluir esta oportunidade? O histórico será removido.')) return;
   try{
-    await fetch(SUPA_URL+'/rest/v1/crm_eventos?oportunidade_id=eq.'+_crmEditId,{
+    for(const t of ['crm_formularios','crm_eventos']){
+      await fetch(SUPA_URL+'/rest/v1/'+t+'?oportunidade_id=eq.'+_crmEditId,{
+        method:'DELETE',
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Prefer':'return=minimal'}
+      });
+    }
+    const rDel = await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?id=eq.'+_crmEditId,{
       method:'DELETE',
       headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Prefer':'return=minimal'}
     });
-    await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?id=eq.'+_crmEditId,{
-      method:'DELETE',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Prefer':'return=minimal'}
-    });
+    if(!rDel.ok){ showError('Não foi possível excluir (erro '+rDel.status+').'); return; }
     crmFecharModal();
     await crmCarregar();
     crmFiltrar();

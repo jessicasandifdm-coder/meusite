@@ -581,11 +581,12 @@ function calcQualif(score){
 }
 
 function normIg(ig){ return 'https://instagram.com/'+ig.replace('@','').trim().toLowerCase(); }
-function gerarId(p='x'){ return p+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7); }
+const _ids={}; function gerarId(p='x'){ return _ids[p]||(_ids[p]=p+'_'+Date.now()+'_'+Math.random().toString(36).slice(2,7)); }
 function esc(s){ if(!s)return''; const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 
 // ── Enviar ──
 async function enviar(){
+  if(window._rSending) return; window._rSending=true;
   const btn = document.getElementById('btnNext');
   if(btn){ btn.disabled=true; btn.textContent='Enviando...'; }
   collect(1); collect(2); collect(5); collect(6);
@@ -613,14 +614,14 @@ async function enviar(){
       pessoaId = dup.id;
       await fetch(SUPA_URL+'/rest/v1/crm_pessoas?id=eq.'+pessoaId,{
         method:'PATCH',
-        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
         body:JSON.stringify({nome:A.nome,whatsapp:A.wa,instagram:igLink})
       });
     } else {
       pessoaId = gerarId('p');
-      const rp = await fetch(SUPA_URL+'/rest/v1/crm_pessoas',{
+      const rp = await fetch(SUPA_URL+'/rest/v1/crm_pessoas?on_conflict=id',{
         method:'POST',
-        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+        headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
         body:JSON.stringify({id:pessoaId,nome:A.nome,whatsapp:A.wa,instagram:igLink,email:''})
       });
       if(!rp.ok) throw new Error('Erro ao criar pessoa: '+rp.status);
@@ -628,9 +629,9 @@ async function enviar(){
 
     // Criar oportunidade
     const opId = gerarId('op');
-    const ro = await fetch(SUPA_URL+'/rest/v1/crm_oportunidades',{
+    const ro = await fetch(SUPA_URL+'/rest/v1/crm_oportunidades?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify({
         id:opId,pessoa_id:pessoaId,
         pipeline:'reativacao',funil:'reativacao',origem:'instagram',
@@ -650,9 +651,9 @@ async function enviar(){
     if(!ro.ok) throw new Error('Erro ao criar oportunidade: '+ro.status);
 
     // Formulário bruto
-    await fetch(SUPA_URL+'/rest/v1/crm_formularios',{
+    await fetch(SUPA_URL+'/rest/v1/crm_formularios?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify({
         id:gerarId('form'),tipo:'reativacao_diag',
         pessoa_id:pessoaId,oportunidade_id:opId,
@@ -662,9 +663,9 @@ async function enviar(){
     });
 
     // Evento histórico
-    await fetch(SUPA_URL+'/rest/v1/crm_eventos',{
+    await fetch(SUPA_URL+'/rest/v1/crm_eventos?on_conflict=id',{
       method:'POST',
-      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'resolution=ignore-duplicates,return=minimal'},
       body:JSON.stringify({
         id:gerarId('ev'),oportunidade_id:opId,pessoa_id:pessoaId,
         tipo:'criacao',
@@ -682,7 +683,7 @@ async function enviar(){
     console.error('Erro ao enviar:', e);
     const errEl = document.getElementById('err-9');
     if(errEl) errEl.classList.add('show');
-    if(btn){ btn.disabled=false; btn.textContent='Tentar novamente'; }
+    window._rSending=false; if(btn){ btn.disabled=false; btn.textContent='Tentar novamente'; }
   }
 }
 </script>
