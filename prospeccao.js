@@ -14,7 +14,7 @@
   const DIA = 864e5;
 
   let perfis = [];
-  let aba = 'enviar'; // enviar | followups | conversa | resultados
+  let aba = 'enviar'; // boas | enviar | followups | conversa | resultados
   let descartando = null;
   let editando = null;
   let agendando = null; // id do perfil com o formulário de reunião aberto
@@ -39,7 +39,7 @@
 
   // Qual follow-up está pendente para esta lojista (null se nenhum)
   function fuPendente(p) {
-    if (p.status !== 'abordado' || !p.abordado_em) return null;
+    if (p.tipo === 'boas_vindas' || p.status !== 'abordado' || !p.abordado_em) return null;
     const desde = Date.now() - new Date(p.abordado_em).getTime();
     if (!p.fu1_enviado_em) return desde >= DIA ? 1 : null;
     if (!p.fu2_enviado_em) return desde >= 3 * DIA ? 2 : null;
@@ -69,8 +69,8 @@
         <div class="auto-actions">
           ${ed ? `<button class="btn-pri" onclick="prSalvarTexto('${p.id}')">Salvar</button><button class="btn-sec" onclick="prCancelar()">Cancelar</button>` : `
           <button class="btn-pri" onclick="prCopiar('${p.id}', 'mensagem', this)">Copiar</button>
-          <button class="btn-sec" onclick="prAbordei('${p.id}')">Abordei</button>
-          <button class="btn-sec" onclick="prPedirMotivo('${p.id}')">Não qualificado</button>
+          <button class="btn-sec" onclick="prAbordei('${p.id}')">${p.tipo === 'boas_vindas' ? 'Enviei' : 'Abordei'}</button>
+          <button class="btn-sec" onclick="prPedirMotivo('${p.id}')">${p.tipo === 'boas_vindas' ? 'Não é lojista / não serve' : 'Não qualificado'}</button>
           <button class="btn-sec" onclick="prEditar('${p.id}')">Editar texto</button>`}
         </div>`}
     </div>`;
@@ -92,8 +92,15 @@
     </div>`;
   }
 
+  function viewBoas() {
+    const lista = perfis.filter(p => p.tipo === 'boas_vindas' && p.status === 'na_lista');
+    if (!lista.length) return '<p class="auto-vazio">Nenhuma boas-vindas pendente. A lista de novos seguidores do Muse aparece aqui.</p>';
+    return `<p class="auto-hint" style="margin-bottom:14px">Mensagem leve, só para abrir conversa. Se ela responder, marca em Abordadas e segue o papo levando para a imersão. Sem follow-up se não responder.</p>` +
+      lista.map(cardEnviar).join('');
+  }
+
   function viewEnviar() {
-    const lista = perfis.filter(p => p.status === 'na_lista');
+    const lista = perfis.filter(p => p.tipo !== 'boas_vindas' && p.status === 'na_lista');
     if (!lista.length) return '<p class="auto-vazio">Nenhum perfil novo na lista. Quando a Jéssica mandar a próxima lista do Muse, ela aparece aqui.</p>';
     return `<p class="auto-hint" style="margin-bottom:14px">Abre o perfil antes de enviar. Se não for o nosso público, marca "Não qualificado". Espalha os envios pela tarde, não manda tudo em sequência.</p>` +
       lista.map(cardEnviar).join('');
@@ -113,7 +120,7 @@
     ab.sort((a, b) => ordem[a.status] - ordem[b.status]);
     return `<div class="pr-tabela">${ab.map(p => `
       <div class="pr-linha">
-        <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')}</span></div>
+        <div class="pr-quem">${perfilLink(p)}<span>${esc(p.nome || '')} · ${p.tipo === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></div>
         <div class="pr-sit pr-${p.status}">${rot[p.status]}</div>
         <div class="pr-acoes">
           ${p.status === 'abordado' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Respondeu</button>` : ''}
@@ -142,7 +149,7 @@
   function gid(pre) { return pre + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
 
   function historico(p) {
-    const linhas = ['Prospecção (lista do Muse de ' + fmt(p.lista) + ', script PC 2027)'];
+    const linhas = [p.tipo === 'boas_vindas' ? 'Novo seguidor (boas-vindas do Muse de ' + fmt(p.lista) + ')' : 'Prospecção (lista do Muse de ' + fmt(p.lista) + ', script PC 2027)'];
     if (p.post_ref_resumo) linhas.push('O que chamou atenção no perfil: ' + p.post_ref_resumo);
     if (p.abordado_em) linhas.push('Abordada em ' + fmt(diaLocal(p.abordado_em)));
     if (p.fu1_enviado_em) linhas.push('Follow-up 24h em ' + fmt(diaLocal(p.fu1_enviado_em)));
@@ -167,12 +174,12 @@
       pessoaId = gid('p');
       await api('crm_pessoas', { method: 'POST', body: JSON.stringify({
         id: pessoaId, nome: nome || p.nome || p.username, whatsapp: zap || '', instagram: insta, email: '',
-        observacoes: (p.nome ? 'Loja: ' + p.nome + '\n' : '') + 'Veio da prospecção fria (PC)',
+        observacoes: (p.nome ? 'Loja: ' + p.nome + '\n' : '') + (p.tipo === 'boas_vindas' ? 'Novo seguidor (boas-vindas)' : 'Veio da prospecção fria (PC)'),
       }) });
     }
     const opId = gid('op');
     await api('crm_oportunidades', { method: 'POST', body: JSON.stringify({
-      id: opId, pessoa_id: pessoaId, pipeline: 'reunioes', funil: 'pc', origem: 'instagram', status: 'agendado',
+      id: opId, pessoa_id: pessoaId, pipeline: 'reunioes', funil: p.tipo === 'boas_vindas' ? 'bv' : 'pc', origem: 'instagram', status: 'agendado',
       responsavel: 'Amanda', reuniao_data: dataReuniao ? new Date(dataReuniao).toISOString() : null,
       data_agendamento: agora, data_entrada: diaLocal(p.abordado_em) || hojeLocal(), reuniao_obs: historico(p),
     }) });
@@ -187,9 +194,11 @@
     const h = hojeLocal();
     const absHoje = perfis.filter(p => diaLocal(p.abordado_em) === h).length;
     const fuHoje = perfis.filter(p => diaLocal(p.fu1_enviado_em) === h).length + perfis.filter(p => diaLocal(p.fu2_enviado_em) === h).length;
-    const listas = [...new Set(perfis.map(p => p.lista || 'sem lista'))].sort().reverse();
-    const linhas = listas.map(l => {
-      const ps = perfis.filter(p => (p.lista || 'sem lista') === l);
+    const chave = p => (p.lista || 'sem lista') + '|' + (p.tipo || 'prospeccao');
+    const listas = [...new Set(perfis.map(chave))].sort().reverse();
+    const linhas = listas.map(k => {
+      const [l, t] = k.split('|');
+      const ps = perfis.filter(p => chave(p) === k);
       const n = s => ps.filter(p => s.includes(p.status)).length;
       const total = ps.length;
       const naoq = n(['nao_qualificado']);
@@ -197,7 +206,7 @@
       const resp = n(['respondeu', 'agendou']);
       const ag = n(['agendou']);
       const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
-      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)}</td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['na_lista'])}</td></tr>`;
+      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)} <span class="pr-pct">${t === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['na_lista'])}</td></tr>`;
     }).join('');
     const motivos = MOTIVOS.map(m => [m, perfis.filter(p => p.status === 'nao_qualificado' && (p.descarte_motivo || '').startsWith(m.split(' ')[0])).length]).filter(x => x[1]);
     return `
@@ -214,21 +223,23 @@
   }
 
   function render() {
-    const nEnviar = perfis.filter(p => p.status === 'na_lista').length;
+    const nEnviar = perfis.filter(p => p.tipo !== 'boas_vindas' && p.status === 'na_lista').length;
+    const nBoas = perfis.filter(p => p.tipo === 'boas_vindas' && p.status === 'na_lista').length;
     const nFu = perfis.filter(p => fuPendente(p)).length;
     const nResp = perfis.filter(p => p.status === 'respondeu').length;
     const badge = n => n ? ` <span class="fu-badge">${n}</span>` : '';
-    const corpo = aba === 'enviar' ? viewEnviar() : aba === 'followups' ? viewFollowups() : aba === 'conversa' ? viewConversa() : viewResultados();
+    const corpo = aba === 'boas' ? viewBoas() : aba === 'enviar' ? viewEnviar() : aba === 'followups' ? viewFollowups() : aba === 'conversa' ? viewConversa() : viewResultados();
     root().innerHTML = `
       <div class="auto-head">
         <div>
           <div class="section-title" style="margin-bottom:4px">Prospecção</div>
-          <div class="auto-hint">Lista do Muse com a mensagem do script PC 2027 já personalizada. Abre o perfil, copia, envia e marca.</div>
+          <div class="auto-hint">Listas diárias do Muse: boas-vindas aos novos seguidores e prospecção (script PC 2027). Abre o perfil, copia, envia e marca.</div>
         </div>
         <button class="btn-sec" onclick="renderProspeccao()">Atualizar</button>
       </div>
       <div class="fu-tabs">
-        <button class="fu-tab ${aba === 'enviar' ? 'on' : ''}" onclick="prAba('enviar')">Para enviar${badge(nEnviar)}</button>
+        <button class="fu-tab ${aba === 'boas' ? 'on' : ''}" onclick="prAba('boas')">Boas-vindas${badge(nBoas)}</button>
+        <button class="fu-tab ${aba === 'enviar' ? 'on' : ''}" onclick="prAba('enviar')">Prospecção${badge(nEnviar)}</button>
         <button class="fu-tab ${aba === 'followups' ? 'on' : ''}" onclick="prAba('followups')">Follow-ups${badge(nFu)}</button>
         <button class="fu-tab ${aba === 'conversa' ? 'on' : ''}" onclick="prAba('conversa')">Abordadas${badge(nResp)}</button>
         <button class="fu-tab ${aba === 'resultados' ? 'on' : ''}" onclick="prAba('resultados')">Resultados</button>
