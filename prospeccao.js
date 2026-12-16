@@ -17,6 +17,7 @@
   let aba = 'enviar'; // enviar | followups | conversa | resultados
   let descartando = null;
   let editando = null;
+  let agendando = null; // id do perfil com o formulário de reunião aberto
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const root = () => document.getElementById('prRoot');
@@ -116,10 +117,70 @@
         <div class="pr-sit pr-${p.status}">${rot[p.status]}</div>
         <div class="pr-acoes">
           ${p.status === 'abordado' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Respondeu</button>` : ''}
-          ${p.status === 'respondeu' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'agendou')">Agendou</button>` : ''}
+          ${p.status !== 'agendou' ? `<button class="btn-sec" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>` : ''}
           ${p.status !== 'agendou' ? `<button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>` : ''}
+          ${p.oportunidade_id ? `<span class="pr-crm">no CRM ✓</span>` : ''}
         </div>
+        ${agendando === p.id ? formAgenda(p) : ''}
       </div>`).join('')}</div>`;
+  }
+
+  function formAgenda(p) {
+    return `
+      <div class="pr-agenda">
+        <div class="auto-hint" style="width:100%">Só o que falta para o card do CRM. O histórico da prospecção vai junto.</div>
+        <label>Nome dela<input class="auto-in" id="prAgNome" placeholder="Nome da dona" value=""></label>
+        <label>WhatsApp<input class="auto-in" id="prAgZap" placeholder="(51) 99999-9999"></label>
+        <label>Data e hora da reunião<input class="auto-in" type="datetime-local" id="prAgData"></label>
+        <div class="auto-actions" style="width:100%">
+          <button class="btn-pri" onclick="prConfirmarAgenda('${p.id}')">Mandar para o CRM</button>
+          <button class="btn-sec" onclick="prFecharAgenda()">Cancelar</button>
+        </div>
+      </div>`;
+  }
+
+  function gid(pre) { return pre + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7); }
+
+  function historico(p) {
+    const linhas = ['Prospecção (lista do Muse de ' + fmt(p.lista) + ', script PC 2027)'];
+    if (p.post_ref_resumo) linhas.push('O que chamou atenção no perfil: ' + p.post_ref_resumo);
+    if (p.abordado_em) linhas.push('Abordada em ' + fmt(diaLocal(p.abordado_em)));
+    if (p.fu1_enviado_em) linhas.push('Follow-up 24h em ' + fmt(diaLocal(p.fu1_enviado_em)));
+    if (p.fu2_enviado_em) linhas.push('Follow-up 72h em ' + fmt(diaLocal(p.fu2_enviado_em)));
+    if (p.respondeu_em) linhas.push('Respondeu em ' + fmt(diaLocal(p.respondeu_em)));
+    linhas.push('Reunião agendada em ' + fmt(hojeLocal()));
+    return linhas.join('\n');
+  }
+
+  async function criarNoCRM(p, nome, zap, dataReuniao) {
+    const insta = 'https://instagram.com/' + p.username;
+    const agora = new Date().toISOString();
+    // Reaproveita a pessoa se ela já existe no CRM (pelo @)
+    const ja = await api('crm_pessoas?select=id,nome,whatsapp&instagram=ilike.*' + encodeURIComponent(p.username) + '*&limit=1');
+    let pessoaId;
+    if (ja && ja.length) {
+      pessoaId = ja[0].id;
+      const upd = {};
+      if (zap && !ja[0].whatsapp) upd.whatsapp = zap;
+      if (Object.keys(upd).length) await api('crm_pessoas?id=eq.' + pessoaId, { method: 'PATCH', body: JSON.stringify(upd) });
+    } else {
+      pessoaId = gid('p');
+      await api('crm_pessoas', { method: 'POST', body: JSON.stringify({
+        id: pessoaId, nome: nome || p.nome || p.username, whatsapp: zap || '', instagram: insta, email: '',
+        observacoes: (p.nome ? 'Loja: ' + p.nome + '\n' : '') + 'Veio da prospecção fria (PC)',
+      }) });
+    }
+    const opId = gid('op');
+    await api('crm_oportunidades', { method: 'POST', body: JSON.stringify({
+      id: opId, pessoa_id: pessoaId, pipeline: 'reunioes', funil: 'pc', origem: 'instagram', status: 'agendado',
+      responsavel: 'Amanda', reuniao_data: dataReuniao ? new Date(dataReuniao).toISOString() : null,
+      data_agendamento: agora, data_entrada: diaLocal(p.abordado_em) || hojeLocal(), reuniao_obs: historico(p),
+    }) });
+    await api('crm_eventos', { method: 'POST', body: JSON.stringify({
+      id: gid('ev'), oportunidade_id: opId, pessoa_id: pessoaId, tipo: 'status',
+      descricao: 'Veio da Prospecção: reunião agendada', status_anterior: '', status_novo: 'agendado', responsavel: 'Amanda',
+    }) });
+    return opId;
   }
 
   function viewResultados() {
@@ -182,6 +243,20 @@
     root().prepend(el);
     setTimeout(() => el.remove(), 6000);
   }
+
+  window.prAbrirAgenda = id => { agendando = id; render(); };
+  window.prFecharAgenda = () => { agendando = null; render(); };
+  window.prConfirmarAgenda = async id => {
+    const p = P(id);
+    const nome = document.getElementById('prAgNome').value.trim();
+    const zap = document.getElementById('prAgZap').value.trim();
+    const data = document.getElementById('prAgData').value;
+    try {
+      const opId = await criarNoCRM(p, nome, zap, data);
+      await salvar(id, { status: 'agendou', agendou_em: new Date().toISOString(), oportunidade_id: opId, respondeu_em: p.respondeu_em || new Date().toISOString() });
+      agendando = null; render();
+    } catch (e) { erro(e); }
+  };
 
   window.prAba = a => { aba = a; descartando = null; editando = null; render(); };
   window.prCancelar = () => { descartando = null; editando = null; render(); };
