@@ -10,6 +10,7 @@
 <script src="/followups.js"></script>
 <script src="/prospeccao.js"></script>
 <script src="/funis.js"></script>
+<script src="/anual.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -776,6 +777,55 @@ button{font-family:var(--font)}
 .fn-pend-lista{display:grid;gap:6px;margin-top:8px;max-height:320px;overflow:auto}
 .fn-pend-item{display:flex;flex-direction:column;gap:2px;text-align:left;background:transparent;border:1px solid var(--border);border-radius:8px;padding:7px 10px;cursor:pointer;font-size:12px;color:var(--text3)}
 .fn-pend-item b{color:var(--text);font-size:13px;font-weight:600}
+
+/* Dashboard Anual (planejamento) */
+#anualRoot .an-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+#anualRoot .an-anos{display:flex;gap:6px}
+#anualRoot .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:8px 0 24px}
+#anualRoot .sh{margin:4px 0 12px}
+#anualRoot .an-leituras{display:grid;gap:8px;margin-bottom:24px}
+#anualRoot .an-leitura{font-size:13px;line-height:1.45;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
+#anualRoot .an-meses{display:grid;grid-template-columns:repeat(12,minmax(64px,1fr));gap:6px;overflow-x:auto;margin-bottom:24px}
+#anualRoot .an-mes{background:transparent;border:1px solid var(--border);border-radius:8px;padding:8px 4px;cursor:pointer;text-align:center;color:var(--text2)}
+#anualRoot .an-mes.top{border-color:var(--g3);background:rgba(116,198,157,.07)}
+#anualRoot .an-bar-wrap{height:112px;display:flex;align-items:flex-end;justify-content:center}
+#anualRoot .an-bar{width:60%;background:var(--g3,#74c69d);border-radius:4px 4px 0 0;opacity:.8}
+#anualRoot .an-mes-nome{font-size:12px;font-weight:600;color:var(--text);margin-top:6px}
+#anualRoot .an-mes-val{font-size:11px;color:var(--g4);margin-top:2px}
+#anualRoot .an-mes-sub{font-size:10px;color:var(--text3)}
+#anualRoot .an-tab-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;margin-bottom:24px}
+#anualRoot .an-tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+#anualRoot .an-tab th{text-align:left;font-weight:600;padding:9px 10px;border-bottom:1px solid var(--border);color:var(--text3);white-space:nowrap}
+#anualRoot .an-tab td{padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text2);white-space:nowrap}
+#anualRoot .an-tab tr:last-child td{border-bottom:none}
+#anualRoot .an-grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:24px}
+#anualRoot .an-h{font-size:13px;font-weight:600;color:var(--text);margin-bottom:10px}
+#anualRoot .an-h small{font-weight:400;color:var(--text3)}
+#anualRoot .an-sem{display:flex;flex-direction:column;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text2)}
+#anualRoot .an-sem:last-child{border-bottom:none}
+#anualRoot .an-sem b{color:var(--text)}
+#anualRoot .an-sem-sub{font-size:11px;color:var(--text3)}
+#anualRoot .an-dow{display:grid;grid-template-columns:62px 1fr auto;gap:8px;align-items:center;font-size:12px;color:var(--text2);padding:4px 0}
+#anualRoot .an-dow-bar{display:flex;gap:2px;height:8px}
+#anualRoot .an-dow-bar i,#anualRoot .an-legenda i{display:inline-block;background:var(--purple,#9b72cf);border-radius:3px;height:8px}
+#anualRoot .an-dow-bar i.r,#anualRoot .an-legenda i.r{background:var(--g3,#74c69d)}
+#anualRoot .an-legenda{font-size:11px;color:var(--text3);margin-top:8px}
+#anualRoot .an-legenda i{width:10px;margin:0 3px 0 6px;vertical-align:middle}
+#anualRoot .an-dow-n{font-size:11px;color:var(--text3)}
+#anualRoot .an-proj-sub,#anualRoot .an-proj-nota{font-size:12px;color:var(--text3);margin-bottom:12px}
+#anualRoot .an-proj-nota{margin:12px 0 0}
+#anualRoot .an-ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+#anualRoot .an-in span{display:block;font-size:11px;color:var(--text3);margin-bottom:4px}
+#anualRoot .an-in div{display:flex;align-items:center;gap:6px}
+#anualRoot .an-in input{width:100%;box-sizing:border-box;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);padding:7px 8px;font-size:13px}
+#anualRoot .an-in em{font-style:normal;font-size:12px;color:var(--text3)}
+#anualRoot .an-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#anualRoot .an-res div{border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
+#anualRoot .an-res b{font-size:22px;color:var(--g4);font-family:var(--display)}
+#anualRoot .an-res span{font-size:12px;color:var(--text2)}
+#anualRoot .an-res small{font-size:11px;color:var(--text3)}
+#anualRoot .an-vazio{font-size:13px;color:var(--text3);padding:10px 0}
+#anualRoot .an-nota{font-size:11px;color:var(--text3);margin:16px 0 8px}
 </style>
 </head>
 <body>
@@ -1410,41 +1460,8 @@ button{font-family:var(--font)}
 <!-- DASHBOARD ANUAL -->
 <!-- ═══════════════════════════════════════════════ -->
 <div class="tab-content" id="tab-anual">
-
-  <p class="page-title">Dashboard Anual 2026</p>
-  <p class="page-sub">Visão acumulada mês a mês — evolução de KPIs e origem das vendas</p>
-
-  <div class="year-grid" id="yearGrid"></div>
-
-  <div class="kpi-grid" style="margin-bottom:20px">
-    <div class="kpi-card"><div class="kpi-val" id="anual-abord">—</div><div class="kpi-lbl">Total abordagens no ano</div></div>
-    <div class="kpi-card"><div class="kpi-val" id="anual-reun">—</div><div class="kpi-lbl">Total reuniões no ano</div></div>
-    <div class="kpi-card"><div class="kpi-val" id="anual-vendas">—</div><div class="kpi-lbl">Total vendas mentoria</div></div>
-    <div class="kpi-card" style="border-color:var(--g2);background:rgba(27,67,50,.1)"><div class="kpi-val" style="color:var(--g4)" id="anual-fat">—</div><div class="kpi-lbl">Faturamento total (R$)</div></div>
-  </div>
-
-  <div class="card">
-    <div style="font-family:var(--display);font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px">Evolução mensal</div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:14px">Meses anteriores: registro diário + CRM somados. A partir de setembro/2026: somente CRM.</div>
-    <div style="overflow-x:auto"><div id="anualDestaques"></div>
-    <table class="canal-table" id="anualTable">
-      <thead><tr>
-        <th>Mês</th>
-        <th>Abordagens</th>
-        <th style="color:var(--text3)">Follow-ups</th>
-        <th>Agendadas</th>
-        <th>Realizadas</th>
-        <th>No-show</th>
-        <th>Ganhos</th>
-        <th>Fat. (R$)</th>
-        <th>% Abord→Reun</th>
-        <th>% Reun→Venda</th>
-      </tr></thead>
-      <tbody id="anualTableBody"></tbody>
-    </table></div>
-  </div>
-  <span id="anualCrmTableBody" style="display:none"></span>
-
+  <div id="anualRoot"></div>
+  <div style="display:none"><div id="yearGrid"></div><span id="anual-abord"></span><span id="anual-reun"></span><span id="anual-vendas"></span><span id="anual-fat"></span><div id="anualDestaques"></div><table><tbody id="anualTableBody"></tbody></table><span id="anualCrmTableBody"></span></div>
 </div>
 
 <!-- ═══════════════════════════════════════════════ -->
@@ -3019,7 +3036,8 @@ async function apiGet(params){
         d.pc_abord = crm.pc       || 0;
         d.re_abord = crm.reativacao || 0;
         d.is_sdr   = crm.isca     || 0;
-        d.fu_retom = crm.outros   || 0;
+        d.fu_retom = 0;              // o total de FU já é pc_fu + reat_fu + isca_fu (antes contava 2x)
+        d.bv_lista = crm.bv_lista || 0;
         d.pc_fu    = crm.pc_fu    || 0;
         d.reat_fu  = crm.reat_fu  || 0;
         d.isca_fu  = crm.isca_fu  || 0;
@@ -3092,7 +3110,8 @@ function getN(data,f){return parseInt(data[f])||0;}
 
 function aggregateDays(days){
   return{
-    abord: days.reduce((s,d)=>s+getN(d,'pc_abord')+getN(d,'re_abord')+getN(d,'is_sdr'),0), // SOMENTE primeiros contatos (PC+Reat+Isca)
+    abord: days.reduce((s,d)=>s+getN(d,'pc_abord')+getN(d,'re_abord')+getN(d,'is_sdr')+getN(d,'bv_lista'),0),
+    bv_lista: days.reduce((s,d)=>s+getN(d,'bv_lista'),0), // SOMENTE primeiros contatos (PC+Reat+Isca)
     followup: days.reduce((s,d)=>s+getN(d,'fu_retom')+getN(d,'pc_fu')+getN(d,'reat_fu')+getN(d,'isca_fu'),0), // follow-ups (não conta como abordagem)
     pc_fu:    days.reduce((s,d)=>s+getN(d,'pc_fu'),0),
     reat_fu:  days.reduce((s,d)=>s+getN(d,'reat_fu'),0),
@@ -3225,12 +3244,12 @@ async function renderMensal(){
 
   // Abordagens = SOMENTE primeiros contatos (anti-dup por dia via get_anual)
   // SOMA legado + CRM: são períodos distintos do mesmo mês (ex: 1-14/ago = legado, 15+/ago = CRM)
-  const abord   = (aggLeg.abord||0) + (crmDados.abord||0);
-  const abordPc = (aggLeg.pc?.abord||0) + (crmDados.abord_pc||0);
-  const abordIs = (aggLeg.is?.leads||0) + (crmDados.abord_isca||0);
-  const abordRe = (aggLeg.re?.abord||0) + (crmDados.abord_reat||0);
-  const abordFu = ((aggLeg.pc_fu||0)+(aggLeg.reat_fu||0)+(aggLeg.isca_fu||0)+(aggLeg.followup||0))
-    + (crmDados.followup||0);
+  // getAllDaysAsync já mescla registro antigo + crm_abordagens dia a dia: não somar o CRM de novo (antes dobrava)
+  const abord   = (aggLeg.abord||0);
+  const abordPc = (aggLeg.pc?.abord||0);
+  const abordIs = (aggLeg.is?.sdr||0);
+  const abordRe = (aggLeg.re?.abord||0);
+  const abordFu = (aggLeg.followup||0);
   const followup = abordFu;
 
   // Reuniões: SOMA legado + CRM (períodos diferentes, sem duplicidade)
@@ -3691,6 +3710,7 @@ async function renderMetasTable(){
 // DASHBOARD ANUAL
 // ══════════════════════════════════════════
 async function renderAnual(){
+  if(window.renderAnualPlanejamento) return renderAnualPlanejamento();
   const allDays = await getAllDaysAsync(currentYear);
   const grid = document.getElementById('yearGrid');
   grid.innerHTML = '';
@@ -3704,7 +3724,7 @@ async function renderAnual(){
     try{ crmD = await crmBuscarDadosMes(currentYear, i); }catch(e){}
 
     const sAbord  = (agg.abord||0);
-    const sFu     = (agg.followup||0) + (agg.pc_fu||0) + (agg.reat_fu||0) + (agg.isca_fu||0);
+    const sFu     = (agg.followup||0);
     const sAgend  = (crmD.agend||0);
     const sRealiz = (agg.reunioes||0)  + (crmD.realizadas||0); // legado + CRM
     const sNoshow = (crmD.noshow||0);
@@ -5614,6 +5634,9 @@ function crmFichaHtml(op, pessoa, eventos=[]){
         <input class="crm-inp" type="number" id="crm_vl_ofert" value="${op.reuniao_valor_ofertado||''}"></div>
       <div class="crm-field"><div class="crm-lbl">Valor da venda (R$)</div>
         <input class="crm-inp" type="number" id="crm_vl_venda" value="${op.valor_venda||''}"></div>
+      <div class="crm-field"><div class="crm-lbl">Data da compra</div>
+        <input class="crm-inp" type="date" id="crm_dt_ganho" value="${op.data_ganho?new Date(op.data_ganho).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}):''}" title="Se a pessoa comprou antes de hoje, coloque a data real: a venda entra no mês certo">
+        <div style="font-size:10px;color:var(--text3);margin-top:3px">Comprou antes? Coloque a data real e a venda entra no mês certo.</div></div>
       <div class="crm-field"><div class="crm-lbl">Objeção principal</div>
         <input class="crm-inp" id="crm_objecao" value="${crmEsc(op.reuniao_objecao||'')}" placeholder="ex: preço, sem tempo..."></div>
       <div class="crm-field"><div class="crm-lbl">Motivo da perda</div>
@@ -5777,10 +5800,14 @@ async function crmSalvar(){
     const agora = new Date().toISOString();
     const datesUpdate = {};
     if(novoStatus==='agendado'       && statusAnterior!=='agendado')    datesUpdate.data_agendamento = agora;
-    if(novoStatus==='nao_compareceu')                                   datesUpdate.data_no_show     = agora;
+    if(novoStatus==='nao_compareceu' && statusAnterior!=='nao_compareceu') datesUpdate.data_no_show = agora;
     if(novoStatus==='negociacao'     && statusAnterior!=='negociacao')  datesUpdate.data_negociacao   = agora;
-    if(novoStatus==='ganho')                                            datesUpdate.data_ganho        = agora;
-    if(novoStatus==='perdido')                                          datesUpdate.data_perda        = agora;
+    if(novoStatus==='ganho'){
+      const dtG = document.getElementById('crm_dt_ganho')?.value;
+      if(dtG) datesUpdate.data_ganho = dtG+'T12:00:00-03:00';
+      else if(statusAnterior!=='ganho') datesUpdate.data_ganho = agora;
+    }
+    if(novoStatus==='perdido' && statusAnterior!=='perdido')           datesUpdate.data_perda        = agora;
     if(['agendado','nao_compareceu'].includes(statusAnterior) && ['negociacao','ganho'].includes(novoStatus)){
       datesUpdate.data_realizada = agora;
     }
@@ -5855,6 +5882,7 @@ async function crmSalvar(){
       const dtAntes=(opAnterior.reuniao_data||'').slice(0,16), dtAgora=(dadosOp.reuniao_data||'').slice(0,16);
       if(dtAgora&&dtAgora!==dtAntes){ const d=new Date(dtAgora); mudancas.push('Reunião: '+d.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})); }
       if(dadosOp.reuniao_valor_ofertado&&dadosOp.reuniao_valor_ofertado!=opAnterior.reuniao_valor_ofertado) mudancas.push('Oferta: R$ '+parseFloat(dadosOp.reuniao_valor_ofertado).toLocaleString('pt-BR'));
+      if(dadosOp.data_ganho&&opAnterior.data_ganho&&dadosOp.data_ganho.slice(0,10)!==new Date(opAnterior.data_ganho).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})) mudancas.push('Data da compra: '+dadosOp.data_ganho.slice(0,10).split('-').reverse().join('/'));
       if(dadosOp.valor_venda&&dadosOp.valor_venda!=opAnterior.valor_venda) mudancas.push('Venda: R$ '+parseFloat(dadosOp.valor_venda).toLocaleString('pt-BR'));
       if(dadosOp.proxima_acao&&dadosOp.proxima_acao!==opAnterior.proxima_acao){ const dt=dadosOp.data_proxima_acao?' ('+new Date(dadosOp.data_proxima_acao).toLocaleDateString('pt-BR')+')':''; mudancas.push('Próxima ação: '+dadosOp.proxima_acao+dt); }
       if(dadosOp.reuniao_objecao&&dadosOp.reuniao_objecao!==opAnterior.reuniao_objecao) mudancas.push('Objeção: '+dadosOp.reuniao_objecao);
