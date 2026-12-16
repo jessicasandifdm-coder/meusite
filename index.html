@@ -660,6 +660,9 @@ button{font-family:var(--font)}
 .fu-ta{min-height:200px}
 .fu-resumo{font-size:13px;color:var(--text2);line-height:1.5}
 .fu-resumo b{color:var(--text)}
+.fu-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(233,168,76,.08);border:1px solid var(--amber-dim);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:16px;font-size:13px;color:var(--text)}
+.fu-chip{background:var(--surface2);border:1px solid var(--border2);border-radius:20px;color:var(--text);font-family:var(--font);font-size:12px;padding:4px 12px;cursor:pointer}
+.fu-chip:hover{border-color:var(--amber)}
 .fu-crm-msg{border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:6px;background:var(--surface2)}
 .fu-crm-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--text2);flex-wrap:wrap}
 .fu-crm-top b{color:var(--text)}
@@ -763,7 +766,6 @@ button{font-family:var(--font)}
     <button class="nav-btn" onclick="showTab('scripts')">Scripts</button>
     <button class="nav-btn" onclick="showTab('materiais')">Materiais</button>
     <button class="nav-btn" onclick="showTab('automacoes')">Automações</button>
-    <button class="nav-btn" onclick="showTab('followups')">Follow-ups</button>
     <button class="nav-btn" onclick="showTab('prospeccao')">Prospecção</button>
     <button class="nav-btn" onclick="showTab('visao')">Visão Geral</button>
   <button class="nav-btn" onclick="showTab('escritorio')">🏢 Escritório</button>
@@ -1046,6 +1048,7 @@ button{font-family:var(--font)}
       <button class="crm-add-btn" onclick="crmNovaOportunidade()">+ Nova oportunidade</button>
     </div>
   </div>
+  <div id="crmFuBanner"></div>
 
   <!-- Pipeline tabs -->
   <div class="crm-pipeline-tabs">
@@ -1711,10 +1714,6 @@ button{font-family:var(--font)}
 <!-- ═══════════════════════════════════════════════ -->
 <div class="tab-content" id="tab-automacoes"><div id="autoRoot"></div></div>
 
-<!-- ═══════════════════════════════════════════════ -->
-<!-- FOLLOW-UPS (cadência pós-reunião no WhatsApp) — lógica em /followups.js -->
-<!-- ═══════════════════════════════════════════════ -->
-<div class="tab-content" id="tab-followups"><div id="fuRoot"></div></div>
 
 <!-- PROSPECÇÃO (lista do Muse + script PC 2027) — lógica em /prospeccao.js -->
 <div class="tab-content" id="tab-prospeccao"><div id="prRoot"></div></div>
@@ -2758,7 +2757,6 @@ function showTab(id){
   if(id==='trafego'){renderTrafego();}
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
-  if(id==='followups'){renderFollowups();}
   if(id==='prospeccao'){renderProspeccao();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
@@ -2777,7 +2775,6 @@ function showTabByName(id){
   if(id==='trafego'){renderTrafego();}
   if(id==='materiais'){renderMateriais();}
   if(id==='automacoes'){renderAutomacoes();}
-  if(id==='followups'){renderFollowups();}
   if(id==='prospeccao'){renderProspeccao();}
   if(id==='scripts'){loadScripts();loadScriptsCustom();}
   if(id==='cerebro'){/* Cérebro carrega ao renderizar */}
@@ -4836,6 +4833,7 @@ function crmFmtDtHr(dt){if(!dt)return'—';const d=new Date(dt);return d.toLocal
 // ── Carregar ──
 async function renderCRM(){
   await crmCarregar();
+  if(window.fuBannerCRM) fuBannerCRM();
   await crmMigrarPerdidosParaNutricao(); // migra perdidos de meses anteriores para Nutrição
   crmSetPipeline('reunioes', document.querySelector('.crm-pipe-tab'));
   await crmCarregarAbordHoje();
@@ -5349,7 +5347,7 @@ async function crmAbrirFicha(opId){
   document.getElementById('crmBtnExcluirLead').style.display = 'inline-block';
   document.getElementById('crmModalBody').innerHTML = crmFichaHtml(op, pessoa, eventos);
   document.getElementById('crmModalOverlay').classList.add('open');
-  if(window.fuRenderNoCRM) fuRenderNoCRM(opId);
+  if(window.fuRenderNoCRM) fuRenderNoCRM(opId, pessoa.whatsapp);
   crmRenderAcaoHoje(op);
   // Renderizar botões Calendar e WA após DOM estar pronto
   setTimeout(()=>crmRenderReunBtns(opId), 0);
