@@ -4738,12 +4738,20 @@ const CRM_PIPELINES = {
       { status:'ganho',          label:'Ganho',                  color:'var(--g4)'     },
       { status:'perdido',        label:'Perdido',                color:'var(--coral)'  },
     ],
-    kpis: (ops) => [
-      { label:'Agendadas',   val: ops.filter(o=>o.status==='agendado').length,       color:'' },
-      { label:'Negociação',  val: ops.filter(o=>o.status==='negociacao').length,     color:'var(--amber)'  },
-      { label:'Ganhos',      val: ops.filter(o=>o.status==='ganho').length,          color:'var(--g4)'     },
-      { label:'No-show',     val: ops.filter(o=>o.status==='nao_compareceu').length, color:'var(--coral)'  },
-    ],
+    // Números do MÊS (pelas datas de cada etapa), contando também quem já foi para Nutrição
+    kpis: (ops) => {
+      const todas = (typeof _crmOps!=='undefined' && _crmOps.length) ? _crmOps : ops;
+      const mes = new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7);
+      const noMes = d => d && new Date(d).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)===mes;
+      const nomeMes = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][Number(mes.slice(5))-1];
+      return [
+        { label:'Agendadas em '+nomeMes,  val: todas.filter(o=>noMes(o.data_agendamento)).length, color:'' },
+        { label:'Realizadas em '+nomeMes, val: todas.filter(o=>noMes(o.data_realizada)).length,   color:'var(--purple)' },
+        { label:'No-show em '+nomeMes,    val: todas.filter(o=>noMes(o.data_no_show)).length,     color:'var(--coral)' },
+        { label:'Ganhos em '+nomeMes,     val: todas.filter(o=>o.status==='ganho'&&noMes(o.data_ganho)).length, color:'var(--g4)' },
+        { label:'Em negociação agora',    val: ops.filter(o=>o.status==='negociacao').length,     color:'var(--amber)' },
+      ];
+    },
     showAbord: true,
   },
 
