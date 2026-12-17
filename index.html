@@ -5292,6 +5292,7 @@ let _dragOpId = null;
 function crmDragStart(e, opId){ _dragOpId = opId; }
 
 async function crmDrop(e, novoStatus){
+  setTimeout(()=>{ if(window.renderPendenciasCRM) renderPendenciasCRM(); }, 2500);
   e.preventDefault();
   document.querySelectorAll('.crm-col').forEach(c=>c.classList.remove('drag-over'));
   if(!_dragOpId) return;
@@ -6257,6 +6258,7 @@ function crmAtualizarAbordStats(dia){
 function crmFecharModal(){
   document.getElementById('crmModalOverlay').classList.remove('open');
   _crmEditId = null;
+  if(window.renderPendenciasCRM) renderPendenciasCRM(); // atualiza "registros incompletos" ao fechar a ficha
 }
 
 
