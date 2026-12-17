@@ -43,15 +43,20 @@
   const saudacao = p => { const m = (p.fu1_texto || '').match(/^Oi(, [^!]+)?!/); return m ? m[0] : 'Oi!'; };
   const fuConversa = p => saudacao(p) + ' Para facilitar, abriu mais um horário: [dia] às [hora]. Consegue nesse?';
 
+  // Dias de calendário (horário de Brasília) entre a data e hoje: o follow-up de 24h aparece no dia seguinte
+  // desde o começo da tarde da Amanda, sem esperar fechar 24 horas exatas
+  const diaBR = d => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const diasDesde = d => Math.round((new Date(diaBR(Date.now()) + 'T12:00:00') - new Date(diaBR(d) + 'T12:00:00')) / DIA);
+
   function fuPendente(p) {
     if (p.status === 'respondeu') {
       const ult = p.ultimo_contato_em || p.respondeu_em;
-      return ult && Date.now() - new Date(ult).getTime() >= 2 * DIA ? 'c' : null;
+      return ult && diasDesde(ult) >= 2 ? 'c' : null;
     }
     if (p.tipo === 'boas_vindas' || p.status !== 'abordado' || !p.abordado_em) return null;
-    const desde = Date.now() - new Date(p.abordado_em).getTime();
-    if (!p.fu1_enviado_em) return desde >= DIA ? 1 : null;
-    if (!p.fu2_enviado_em) return desde >= 3 * DIA ? 2 : null;
+    const dias = diasDesde(p.abordado_em);
+    if (!p.fu1_enviado_em) return dias >= 1 ? 1 : null;
+    if (!p.fu2_enviado_em) return dias >= 3 && diasDesde(p.fu1_enviado_em) >= 1 ? 2 : null;
     return null;
   }
 
