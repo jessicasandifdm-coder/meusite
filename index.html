@@ -523,7 +523,8 @@ button{font-family:var(--font)}
 .crm-hist-dot.purple{background:var(--purple)}
 .crm-hist-desc{font-size:12px;color:var(--text);line-height:1.5}
 .crm-hist-dt{font-size:10px;color:var(--text3);font-family:var(--mono);margin-top:1px}
-.crm-nota-row{display:flex;gap:8px;margin-bottom:14px}
+.crm-nota-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.crm-nota-row #crmNota{flex:1;min-width:180px}
 .crm-nota-row .crm-inp{font-size:12px}
 .crm-nota-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--g4);font-size:12px;padding:8px 12px;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .crm-nota-btn:hover{border-color:var(--g3)}
@@ -5658,13 +5659,20 @@ function crmFichaHtml(op, pessoa, eventos=[]){
   <div class="crm-sec">
     <div class="crm-sec-title">Histórico</div>
     <div class="crm-nota-row">
-      <input class="crm-inp" id="crmNota" placeholder="Registrar anotação..." onkeydown="if(event.key==='Enter'){event.preventDefault();crmAddNota();}">
+      <select class="crm-inp" id="crmNotaTipo" style="max-width:190px" onchange="document.getElementById('crmNotaQtd').style.display=this.value==='anotacao'?'none':''" title="Contato feito conta na jornada (quantos contatos até comprar ou desistir)">
+        <option value="anotacao">Anotação</option>
+        <option value="Instagram">Contato pelo Instagram</option>
+        <option value="WhatsApp">Contato pelo WhatsApp</option>
+        <option value="Ligação">Ligação</option>
+      </select>
+      <input class="crm-inp" type="number" id="crmNotaQtd" min="1" value="1" style="display:none;max-width:70px" title="Quantas tentativas (para registrar contatos já feitos)">
+      <input class="crm-inp" id="crmNota" placeholder="O que foi feito ou combinado..." onkeydown="if(event.key==='Enter'){event.preventDefault();crmAddNota();}">
       <button class="crm-nota-btn" onclick="crmAddNota()">+ Registrar</button>
     </div>
     <div class="crm-hist" id="crmHist">
       ${eventos.length?eventos.map(ev=>`
         <div class="crm-hist-item">
-          <div class="crm-hist-dot ${ev.tipo==='no_show'?'red':ev.tipo==='ganho'?'green':ev.tipo==='status'?'purple':ev.tipo==='anotacao'?'blue':''}"></div>
+          <div class="crm-hist-dot ${ev.tipo==='no_show'?'red':ev.tipo==='ganho'?'green':ev.tipo==='status'?'purple':ev.tipo==='anotacao'?'blue':ev.tipo==='contato'?'green':''}"></div>
           <div>
             <div class="crm-hist-desc">${crmEsc(ev.descricao)}</div>
             <div class="crm-hist-dt">${crmFmtDtHr(ev.criado_em)}${ev.responsavel?' · '+crmEsc(ev.responsavel):''}</div>
@@ -5919,25 +5927,33 @@ async function crmSalvar(){
 async function crmAddNota(){
   const inp  = document.getElementById('crmNota');
   const nota = inp?.value.trim();
-  if(!nota||!_crmEditId) return;
+  const tipoN = document.getElementById('crmNotaTipo')?.value || 'anotacao';
+  const qtd = Math.max(1, Math.min(20, parseInt(document.getElementById('crmNotaQtd')?.value)||1));
+  if((!nota && tipoN==='anotacao')||!_crmEditId) return;
   const op   = _crmOps.find(o=>o.id===_crmEditId);
   if(!op) return;
   const resp = document.getElementById('crm_resp')?.value||'';
   try{
+    // Contato feito conta na jornada (um registro por tentativa)
+    const linhas = tipoN==='anotacao'
+      ? [{id:crmGid('ev'),oportunidade_id:_crmEditId,pessoa_id:op.pessoa_id,tipo:'anotacao',descricao:nota,status_anterior:'',status_novo:'',responsavel:resp}]
+      : Array.from({length:qtd},(_,i)=>({id:crmGid('ev')+i,oportunidade_id:_crmEditId,pessoa_id:op.pessoa_id,tipo:'contato',
+          descricao:(tipoN==='Ligação'?'Ligação':'Contato pelo '+tipoN)+(qtd>1?' ('+(i+1)+' de '+qtd+')':'')+(nota?': '+nota:''),
+          status_anterior:'',status_novo:'',responsavel:resp}));
     await fetch(SUPA_URL+'/rest/v1/crm_eventos',{
       method:'POST',
       headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-      body:JSON.stringify({id:crmGid('ev'),oportunidade_id:_crmEditId,pessoa_id:op.pessoa_id,
-        tipo:'anotacao',descricao:nota,status_anterior:'',status_novo:'',responsavel:resp})
+      body:JSON.stringify(linhas)
     });
     inp.value='';
+    if(tipoN!=='anotacao'){ const q=document.getElementById('crmNotaQtd'); if(q) q.value=1; if(window.renderPendenciasCRM) renderPendenciasCRM(); }
     const r2 = await fetch(SUPA_URL+'/rest/v1/crm_eventos?oportunidade_id=eq.'+_crmEditId+'&order=criado_em.asc',
       {headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY}});
     const evts = await r2.json();
     const hist = document.getElementById('crmHist');
     if(hist) hist.innerHTML = evts.map(ev=>`
       <div class="crm-hist-item">
-        <div class="crm-hist-dot ${ev.tipo==='no_show'?'red':ev.tipo==='ganho'?'green':ev.tipo==='status'?'purple':ev.tipo==='anotacao'?'blue':''}"></div>
+        <div class="crm-hist-dot ${ev.tipo==='no_show'?'red':ev.tipo==='ganho'?'green':ev.tipo==='status'?'purple':ev.tipo==='anotacao'?'blue':ev.tipo==='contato'?'green':''}"></div>
         <div>
           <div class="crm-hist-desc">${crmEsc(ev.descricao)}</div>
           <div class="crm-hist-dt">${crmFmtDtHr(ev.criado_em)}${ev.responsavel?' · '+crmEsc(ev.responsavel):''}</div>
