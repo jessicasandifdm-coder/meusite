@@ -16,6 +16,8 @@
   let perfis = [];
   let aba = 'enviar'; // boas | enviar | followups | conversa | resultados
   let descartando = null;
+  let encerrando = null;
+  const MOTIVOS_FIM = ['Não tem interesse', 'Sem condição financeira agora', 'Adiou (quer conversar depois)', 'Comprou outro produto nosso', 'Fechou com outra mentora ou curso', 'Já tem mentoria ou consultoria', 'Parou de responder', 'Outro'];
   let editando = null;
   let agendando = null; // id do perfil com o formulário de reunião aberto
 
@@ -41,6 +43,7 @@
   // Textos do script PC 2027 para a conversa
   const PROX_PASSO = 'Que bom!\n\nO próximo passo é um bate-papo rápido comigo, de 15 a 20 minutos no máximo.\n\nQuero conhecer um pouco dos teus planos para a loja em 2027, te explicar a proposta e entender se realmente faz sentido para o momento do teu negócio.\n\nSei que dezembro é corrido, então quero deixar essa conversa bem objetiva.\n\nTenho [dia] às [horário] ou [dia] às [horário, depois das 18h]. Qual fica melhor?';
   const saudacao = p => { const m = (p.fu1_texto || '').match(/^Oi(, [^!]+)?!/); return m ? m[0] : 'Oi!'; };
+  const fuRetomar = p => saudacao(p) + ' Como combinamos, estou passando para retomar nossa conversa sobre a estrutura da loja para 2027. Tenho [dia] às [horário] ou [dia] às [horário]. Qual fica melhor?';
   const fuConversa = p => saudacao(p) + ' Para facilitar, abriu mais um horário: [dia] às [hora]. Consegue nesse?';
 
   // Dias de calendário (horário de Brasília) entre a data e hoje: o follow-up de 24h aparece no dia seguinte
@@ -49,6 +52,7 @@
   const diasDesde = d => Math.round((new Date(diaBR(Date.now()) + 'T12:00:00') - new Date(diaBR(d) + 'T12:00:00')) / DIA);
 
   function fuPendente(p) {
+    if (p.status === 'adiou') return p.retomar_em && p.retomar_em <= diaBR(Date.now()) ? 'r' : null;
     if (p.status === 'respondeu') {
       const ult = p.ultimo_contato_em || p.respondeu_em;
       return ult && diasDesde(ult) >= 2 ? 'c' : null;
@@ -92,7 +96,37 @@
     </div>`;
   }
 
+  function painelEncerrar(p) {
+    if (encerrando !== p.id) return '';
+    return `
+      <div class="pr-encerrar">
+        <div class="auto-hint" style="width:100%">Por que está encerrando? Isso entra nos resultados.</div>
+        <label>Motivo<select class="auto-in" id="prFimMot" onchange="document.getElementById('prFimData').parentElement.style.display=this.value.startsWith('Adiou')?'':'none'">
+          ${MOTIVOS_FIM.map(m => `<option>${esc(m)}</option>`).join('')}</select></label>
+        <label style="display:none">Retomar em<input class="auto-in" type="date" id="prFimData"></label>
+        <label style="flex:1;min-width:200px">Detalhe (opcional)<input class="auto-in" id="prFimDet" placeholder="ex.: comprou o Bate Meta, só depois do Carnaval..."></label>
+        <div class="auto-actions" style="width:100%">
+          <button class="btn-pri" onclick="prConfirmarEncerrar('${p.id}')">Confirmar</button>
+          <button class="btn-sec" onclick="prCancelar()">Cancelar</button>
+        </div>
+      </div>`;
+  }
+
   function cardFollow(p, n) {
+    if (n === 'r') return `
+    <div class="fu-msg">
+      <div>
+        <div class="fu-nome">${perfilLink(p)} <span class="fu-etapa">retomar (adiou)</span></div>
+        <div class="fu-obj">Pediu para conversar depois${p.encerrado_detalhe ? ': ' + esc(p.encerrado_detalhe) : ''}. Combinado para ${fmt(p.retomar_em)}.</div>
+      </div>
+      <div class="fu-texto">${esc(fuRetomar(p))}</div>
+      <div class="auto-actions">
+        <button class="btn-pri" onclick="prCopiarTexto(this, ${JSON.stringify(fuRetomar(p)).replace(/"/g, '&quot;')})">Copiar</button>
+        <button class="btn-sec" onclick="prRetomei('${p.id}')">Enviei</button>
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>
+      </div>
+      ${painelEncerrar(p)}
+    </div>`;
     if (n === 'c') return `
     <div class="fu-msg">
       <div>
@@ -104,8 +138,9 @@
         <button class="btn-pri" onclick="prCopiarTexto(this, ${JSON.stringify(fuConversa(p)).replace(/"/g, '&quot;')})">Copiar</button>
         <button class="btn-sec" onclick="prContato('${p.id}', true)">Enviei</button>
         <button class="btn-sec" onclick="prAbrirAgenda('${p.id}'); prAba('conversa')">Agendou reunião</button>
-        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>
       </div>
+      ${painelEncerrar(p)}
     </div>`;
     return `
     <div class="fu-msg">
@@ -118,7 +153,9 @@
         <button class="btn-pri" onclick="prCopiar('${p.id}', '${n === 1 ? 'fu1_texto' : 'fu2_texto'}', this)">Copiar</button>
         <button class="btn-sec" onclick="prFuEnviado('${p.id}', ${n})">Enviei</button>
         <button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Ela respondeu</button>
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>
       </div>
+      ${painelEncerrar(p)}
     </div>`;
   }
 
@@ -160,13 +197,17 @@
     if (p.status === 'abordado') {
       info = 'Abordada em ' + fmt(diaLocal(p.abordado_em)) + (p.fu2_enviado_em ? ' · 2 follow-ups enviados' : p.fu1_enviado_em ? ' · 1 follow-up enviado' : '');
       botoes = `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Ela respondeu</button>
-        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>`;
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>`;
     } else if (p.status === 'respondeu') {
       info = 'Último contato ' + fmt(diaLocal(p.ultimo_contato_em || p.respondeu_em));
       botoes = `${p.tipo !== 'boas_vindas' ? `<button class="btn-sec" onclick="prCopiarTexto(this, ${JSON.stringify(PROX_PASSO).replace(/"/g, '&quot;')})">Copiar próximo passo (convite)</button>` : ''}
         <button class="btn-sec" onclick="prContato('${p.id}', false)">Falei com ela hoje</button>
         <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>
-        <button class="btn-sec" onclick="prStatus('${p.id}', 'sem_resposta')">Encerrar</button>`;
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>`;
+    } else if (p.status === 'adiou') {
+      info = 'Adiou' + (p.encerrado_detalhe ? ': ' + esc(p.encerrado_detalhe) : '') + ' · retomar em ' + fmt(p.retomar_em);
+      botoes = `<button class="btn-sec" onclick="prRetomei('${p.id}')">Retomei agora</button>
+        <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>`;
     } else if (p.status === 'agendou') {
       info = 'Reunião agendada em ' + fmt(diaLocal(p.agendou_em));
       botoes = p.oportunidade_id ? `<span class="pr-crm">no CRM ✓</span>` : '';
@@ -176,6 +217,7 @@
         <div class="pr-quem">${perfilLink(p)}<span>${tag}</span><span>${info}</span></div>
         <div class="pr-acoes">${botoes}</div>
         ${agendando === p.id ? formAgenda(p) : ''}
+        ${painelEncerrar(p)}
       </div>`;
   }
 
@@ -189,6 +231,7 @@
     };
     const html = grupo('Em conversa', 'respondeu', 'Ela respondeu: siga o script até o convite. Se a conversa parar 2 dias, ela aparece em Follow-ups.') +
       grupo('Aguardando resposta', 'abordado', 'Os follow-ups de 24h e 72h aparecem sozinhos na aba Follow-ups.') +
+      grupo('Adiaram', 'adiou', 'Pediram para conversar depois. Voltam sozinhas em Follow-ups na data combinada.') +
       grupo('Reunião agendada', 'agendou', 'Já estão no CRM. Daqui pra frente, tudo pelo card.');
     return html || '<p class="auto-vazio">Ninguém abordado ainda.</p>';
   }
@@ -268,18 +311,23 @@
       const resp = n(['respondeu', 'agendou']);
       const ag = n(['agendou']);
       const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
-      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)} <span class="pr-pct">${t === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${n(['ja_abordada'])}</td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['na_lista'])}</td></tr>`;
+      return `<tr><td>${l.match(/^\d{4}-/) ? fmt(l) : esc(l)} <span class="pr-pct">${t === 'boas_vindas' ? 'boas-vindas' : 'prospecção'}</span></td><td>${total}</td><td>${naoq} <span class="pr-pct">${pct(naoq, total)}</span></td><td>${n(['ja_abordada'])}</td><td>${abord}</td><td>${resp} <span class="pr-pct">${pct(resp, abord)}</span></td><td>${ag} <span class="pr-pct">${pct(ag, abord)}</span></td><td>${n(['sem_resposta', 'adiou'])}</td><td>${n(['na_lista'])}</td></tr>`;
     }).join('');
     const motivos = MOTIVOS.map(m => [m, perfis.filter(p => p.status === 'nao_qualificado' && (p.descarte_motivo || '').startsWith(m.split(' ')[0])).length]).filter(x => x[1]);
+    const fimDe = p => p.status === 'adiou' ? 'Adiou (quer conversar depois)' : (p.encerrado_motivo || 'Sem motivo registrado');
+    const fins = [...new Set(perfis.filter(p => p.status === 'sem_resposta' || p.status === 'adiou').map(fimDe))]
+      .map(m => [m, perfis.filter(p => (p.status === 'sem_resposta' || p.status === 'adiou') && fimDe(p) === m).length]).sort((a, b) => b[1] - a[1]);
     return `
       <div class="auto-stats" style="margin-bottom:18px">
         <span><b>${absHoje}</b> abordagens hoje</span><span><b>${fuHoje}</b> follow-ups hoje</span>
         <span class="auto-stats-note">já entram sozinhos no registro do dia, não precisa digitar</span>
       </div>
       <table class="pr-res">
-        <thead><tr><th>Lista</th><th>Perfis</th><th>Não qualificados</th><th>Já abordadas</th><th>Abordados</th><th>Responderam</th><th>Agendaram</th><th>Faltam</th></tr></thead>
-        <tbody>${linhas || '<tr><td colspan="8">Sem listas ainda.</td></tr>'}</tbody>
+        <thead><tr><th>Lista</th><th>Perfis</th><th>Não qualificados</th><th>Já abordadas</th><th>Abordados</th><th>Responderam</th><th>Agendaram</th><th>Encerradas</th><th>Faltam</th></tr></thead>
+        <tbody>${linhas || '<tr><td colspan="9">Sem listas ainda.</td></tr>'}</tbody>
       </table>
+      ${fins.length ? `<div class="auto-lbl" style="margin-top:20px">Por que encerraram (depois de abordadas)</div>
+        <div class="auto-stats">${fins.map(([m, c]) => `<span><b>${c}</b> ${esc(m)}</span>`).join('')}</div>` : ''}
       ${motivos.length ? `<div class="auto-lbl" style="margin-top:20px">Por que não qualificaram</div>
         <div class="auto-stats">${motivos.map(([m, c]) => `<span><b>${c}</b> ${esc(m)}</span>`).join('')}</div>` : ''}`;
   }
@@ -331,8 +379,22 @@
     } catch (e) { erro(e); }
   };
 
-  window.prAba = a => { aba = a; descartando = null; editando = null; render(); };
-  window.prCancelar = () => { descartando = null; editando = null; render(); };
+  window.prAba = a => { aba = a; descartando = null; editando = null; encerrando = null; render(); };
+  window.prCancelar = () => { descartando = null; editando = null; encerrando = null; render(); };
+  window.prPedirEncerrar = id => { encerrando = id; descartando = null; editando = null; render(); };
+  window.prConfirmarEncerrar = async id => {
+    const mot = document.getElementById('prFimMot').value;
+    const det = (document.getElementById('prFimDet').value || '').trim() || null;
+    const adiou = mot.startsWith('Adiou');
+    const data = document.getElementById('prFimData').value;
+    if (adiou && !data) { erro(new Error('Coloque a data para retomar a conversa.')); return; }
+    const dados = { status: adiou ? 'adiou' : 'sem_resposta', encerrado_motivo: mot, encerrado_detalhe: det, encerrado_em: new Date().toISOString(), retomar_em: adiou ? data : null };
+    try { await salvar(id, dados); encerrando = null; render(); } catch (e) { erro(e); }
+  };
+  window.prRetomei = async id => {
+    const agora = new Date().toISOString();
+    try { await salvar(id, { status: 'respondeu', ultimo_contato_em: agora, fu_conversa_em: agora }); render(); } catch (e) { erro(e); }
+  };
   window.prPedirMotivo = id => { descartando = id; render(); };
   window.prEditar = id => { editando = id; render(); };
 
