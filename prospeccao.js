@@ -17,6 +17,7 @@
   let aba = 'enviar'; // boas | enviar | followups | conversa | resultados
   let descartando = null;
   let encerrando = null;
+  let adiando = null;
   const MOTIVOS_FIM = ['Não tem interesse', 'Sem condição financeira agora', 'Adiou (quer conversar depois)', 'Comprou outro produto nosso', 'Fechou com outra mentora ou curso', 'Já tem mentoria ou consultoria', 'Parou de responder', 'Outro'];
   let editando = null;
   let agendando = null; // id do perfil com o formulário de reunião aberto
@@ -97,6 +98,16 @@
   }
 
   function painelEncerrar(p) {
+    if (adiando === p.id) return `
+      <div class="pr-encerrar">
+        <div class="auto-hint" style="width:100%">Ela tem interesse, mas pediu para falar depois. Escolha a data: ela sai da fila e volta sozinha em Follow-ups nesse dia, com a mensagem de retomada pronta.</div>
+        <label>Retomar em<input class="auto-in" type="date" id="prAdiarData" min="${diaBR(Date.now())}"></label>
+        <label style="flex:1;min-width:200px">O que ela disse (opcional)<input class="auto-in" id="prAdiarDet" placeholder="ex.: depois do Natal, quando voltar de férias..."></label>
+        <div class="auto-actions" style="width:100%">
+          <button class="btn-pri" onclick="prConfirmarAdiar('${p.id}')">Agendar retomada</button>
+          <button class="btn-sec" onclick="prCancelar()">Cancelar</button>
+        </div>
+      </div>`;
     if (encerrando !== p.id) return '';
     return `
       <div class="pr-encerrar">
@@ -153,6 +164,7 @@
         <button class="btn-pri" onclick="prCopiar('${p.id}', '${n === 1 ? 'fu1_texto' : 'fu2_texto'}', this)">Copiar</button>
         <button class="btn-sec" onclick="prFuEnviado('${p.id}', ${n})">Enviei</button>
         <button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Ela respondeu</button>
+        <button class="btn-sec" onclick="prPedirAdiar('${p.id}')">Retomar depois</button>
         <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>
       </div>
       ${painelEncerrar(p)}
@@ -197,17 +209,21 @@
     if (p.status === 'abordado') {
       info = 'Abordada em ' + fmt(diaLocal(p.abordado_em)) + (p.fu2_enviado_em ? ' · 2 follow-ups enviados' : p.fu1_enviado_em ? ' · 1 follow-up enviado' : '');
       botoes = `<button class="btn-sec" onclick="prStatus('${p.id}', 'respondeu')">Ela respondeu</button>
+        <button class="btn-sec" onclick="prPedirAdiar('${p.id}')">Retomar depois</button>
         <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>`;
     } else if (p.status === 'respondeu') {
       info = 'Último contato ' + fmt(diaLocal(p.ultimo_contato_em || p.respondeu_em));
       botoes = `${p.tipo !== 'boas_vindas' ? `<button class="btn-sec" onclick="prCopiarTexto(this, ${JSON.stringify(PROX_PASSO).replace(/"/g, '&quot;')})">Copiar próximo passo (convite)</button>` : ''}
         <button class="btn-sec" onclick="prContato('${p.id}', false)">Falei com ela hoje</button>
+        <button class="btn-sec" onclick="prPedirAdiar('${p.id}')">Retomar depois</button>
         <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>
         <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>`;
     } else if (p.status === 'adiou') {
       info = 'Adiou' + (p.encerrado_detalhe ? ': ' + esc(p.encerrado_detalhe) : '') + ' · retomar em ' + fmt(p.retomar_em);
       botoes = `<button class="btn-sec" onclick="prRetomei('${p.id}')">Retomei agora</button>
-        <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>`;
+        <button class="btn-sec" onclick="prPedirAdiar('${p.id}')">Mudar data</button>
+        <button class="btn-pri" onclick="prAbrirAgenda('${p.id}')">Agendou reunião</button>
+        <button class="btn-sec" onclick="prPedirEncerrar('${p.id}')">Encerrar</button>`;
     } else if (p.status === 'agendou') {
       info = 'Reunião agendada em ' + fmt(diaLocal(p.agendou_em));
       botoes = p.oportunidade_id ? `<span class="pr-crm">no CRM ✓</span>` : '';
@@ -379,9 +395,16 @@
     } catch (e) { erro(e); }
   };
 
-  window.prAba = a => { aba = a; descartando = null; editando = null; encerrando = null; render(); };
-  window.prCancelar = () => { descartando = null; editando = null; encerrando = null; render(); };
-  window.prPedirEncerrar = id => { encerrando = id; descartando = null; editando = null; render(); };
+  window.prAba = a => { aba = a; descartando = null; editando = null; encerrando = null; adiando = null; render(); };
+  window.prCancelar = () => { descartando = null; editando = null; encerrando = null; adiando = null; render(); };
+  window.prPedirAdiar = id => { adiando = id; encerrando = null; descartando = null; editando = null; render(); };
+  window.prConfirmarAdiar = async id => {
+    const data = document.getElementById('prAdiarData').value;
+    if (!data) { erro(new Error('Escolha a data para retomar a conversa.')); return; }
+    const det = (document.getElementById('prAdiarDet').value || '').trim() || null;
+    try { await salvar(id, { status: 'adiou', retomar_em: data, encerrado_motivo: 'Adiou (quer conversar depois)', encerrado_detalhe: det, ultimo_contato_em: new Date().toISOString() }); adiando = null; render(); } catch (e) { erro(e); }
+  };
+  window.prPedirEncerrar = id => { encerrando = id; adiando = null; descartando = null; editando = null; render(); };
   window.prConfirmarEncerrar = async id => {
     const mot = document.getElementById('prFimMot').value;
     const det = (document.getElementById('prFimDet').value || '').trim() || null;
