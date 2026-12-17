@@ -856,13 +856,13 @@ button{font-family:var(--font)}
   <nav class="nav">
     <button class="nav-btn active" onclick="showTab('central')">⚡ Central</button>
     <button class="nav-btn" onclick="showTab('crm')">CRM</button>
-    <button class="nav-btn" onclick="showTab('mensal')">Dashboard Mensal</button>
-    <button class="nav-btn" onclick="showTab('anual')">Dashboard Anual</button>
+    <button class="nav-btn" onclick="showTab('prospeccao')">Prospecção</button>
     <button class="nav-btn" onclick="showTab('scripts')">Scripts</button>
     <button class="nav-btn" onclick="showTab('materiais')">Materiais</button>
+    <button class="nav-btn" onclick="showTab('mensal')">Dashboard Mensal</button>
+    <button class="nav-btn" onclick="showTab('anual')">Dashboard Anual</button>
     <button class="nav-btn" onclick="showTab('automacoes')">Automações</button>
-    <button class="nav-btn" onclick="showTab('prospeccao')">Prospecção</button>
-    <button class="nav-btn" onclick="showTab('visao')">Visão Geral</button>
+    <!-- Visão Geral oculta do menu (era só explicativo); a aba continua no código -->
   <button class="nav-btn" onclick="showTab('escritorio')">🏢 Escritório</button>
   </nav>
   <div class="topbar-right">
@@ -3743,7 +3743,6 @@ async function renderAnual(){
       ${sFat>0?`<div style="font-size:10px;color:var(--g4);margin-top:1px">R$ ${sFat.toLocaleString('pt-BR')}</div>`:''}`;
     card.onclick = ()=>{
       currentMonth=i; showTabByName('mensal');
-      document.querySelectorAll('.nav-btn').forEach((b,bi)=>{if(bi===2)b.classList.add('active');else b.classList.remove('active');});
     };
     grid.appendChild(card);
     rows.push({i,m:MONTHS_PT[i],sAbord,sFu,sAgend,sRealiz,sNoshow,sGanho,sFat,sConv});
